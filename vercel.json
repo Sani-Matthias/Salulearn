@@ -19,11 +19,19 @@
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
       ]
+    },
+    {
+      "source": "/onesignal/OneSignalSDKWorker.js",
+      "headers": [
+        { "key": "Content-Type", "value": "application/javascript" },
+        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" },
+        { "key": "Service-Worker-Allowed", "value": "/onesignal/" }
+      ]
     }
   ],
   "rewrites": [
     {
-      "source": "/((?!api/|sw\\.js$|registerSW\\.js$|workbox-[^/]+\\.js$|manifest\\.json$|robots\\.txt$|llms\\.txt$|\\.well-known/).*)",
+      "source": "/((?!api/|sw\\.js$|registerSW\\.js$|workbox-[^/]+\\.js$|manifest\\.json$|robots\\.txt$|llms\\.txt$|onesignal/|\\.well-known/).*)",
       "destination": "/"
     }
   ]

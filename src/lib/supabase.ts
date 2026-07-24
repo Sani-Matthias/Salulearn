@@ -18,6 +18,7 @@ export const isSupabaseConfigured = () => !!supabase
 
 export type ExperienceLevel = 'none' | 'normal' | 'pro'
 export type LearningPath = 'standard' | 'personalized'
+export type PushPermissionStatus = 'unasked' | 'granted' | 'dismissed' | 'later'
 
 // Database types
 export type Profile = {
@@ -34,6 +35,9 @@ export type Profile = {
   experience_level?: ExperienceLevel
   learning_path?: LearningPath
   onboarding_completed?: boolean
+  signup_source?: string | null
+  push_permission_status?: PushPermissionStatus
+  push_prompt_lesson_count?: number
 }
 
 export type UserProgress = {

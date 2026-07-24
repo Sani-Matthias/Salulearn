@@ -25,6 +25,10 @@ import AvatarFrame from './components/AvatarFrame'
 import AuthModal from './components/AuthModal'
 import OnboardingModal from './components/OnboardingModal'
 import CategorySwitcher from './components/CategorySwitcher'
+import PushPermissionModal from './components/PushPermissionModal'
+import InstallPromptModal from './components/InstallPromptModal'
+import { useInstallPrompt } from './hooks/useDeviceInfo'
+import { decideGrowthModal, markInstallDismissed, type GrowthModalKind } from './lib/growthPrompts'
 
 const HomePage = lazy(() => import('./pages/HomePage'))
 const LessonPage = lazy(() => import('./pages/LessonPage'))
@@ -47,10 +51,12 @@ function AppContent() {
   const [progress, setProgress] = useState<ProgressState>(getDefaultProgress())
   const [showAuth, setShowAuth] = useState(false)
   const [onboarding, setOnboarding] = useState<'register' | 'complete' | null>(null)
+  const [growthModal, setGrowthModal] = useState<GrowthModalKind | null>(null)
   const [synced, setSynced] = useState(false)
   const [heartCountdown, setHeartCountdown] = useState<number | null>(null)
   const location = useLocation()
   const navigate = useNavigate()
+  const { isInstallable, promptInstall } = useInstallPrompt()
 
   const isLessonPage = location.pathname.startsWith('/lesson/') || location.pathname.startsWith('/training') || location.pathname.startsWith('/blog')
 
@@ -122,6 +128,14 @@ function AppContent() {
       setOnboarding('complete')
     }
   }, [user, profile])
+
+  // After each completed lesson, decide whether to show the push-permission ask or an
+  // install prompt — never both in the same session (see decideGrowthModal for the flow).
+  useEffect(() => {
+    if (!user || !profile || onboarding || showAuth || growthModal) return
+    const decision = decideGrowthModal(progress.completedLessons.length, profile, isInstallable)
+    if (decision) setGrowthModal(decision)
+  }, [progress.completedLessons.length, user, profile, onboarding, showAuth, growthModal, isInstallable])
 
   // Lessons and training require an account — bounce unauthenticated direct
   // navigation (deep links, back button) back home and open the account flow
@@ -304,6 +318,27 @@ function AppContent() {
           mode={onboarding}
           onClose={onboarding === 'register' ? () => setOnboarding(null) : undefined}
           onDone={() => setOnboarding(null)}
+        />
+      )}
+      {growthModal === 'push' && (
+        <PushPermissionModal
+          lessonCount={progress.completedLessons.length}
+          onDone={() => setGrowthModal(null)}
+        />
+      )}
+      {(growthModal === 'install-android' || growthModal === 'install-ios') && (
+        <InstallPromptModal
+          variant={growthModal === 'install-android' ? 'android' : 'ios'}
+          onInstall={growthModal === 'install-android' ? () => {
+            promptInstall().finally(() => {
+              markInstallDismissed()
+              setGrowthModal(null)
+            })
+          } : undefined}
+          onDismiss={() => {
+            markInstallDismissed()
+            setGrowthModal(null)
+          }}
         />
       )}
     </div>

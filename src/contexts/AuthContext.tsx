@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react'
 import { supabase, isSupabaseConfigured, type Profile, type ExperienceLevel, type LearningPath } from '../lib/supabase'
+import { initOneSignal, loginOneSignalUser, logoutOneSignalUser } from '../lib/onesignal'
 import type { User, Session } from '@supabase/supabase-js'
 
 type AuthContextType = {
@@ -14,6 +15,7 @@ type AuthContextType = {
     displayName: string,
     experienceLevel: ExperienceLevel,
     learningPath: LearningPath,
+    signupSource?: string | null,
   ) => Promise<{ error: string | null }>
   signIn: (email: string, password: string) => Promise<{ error: string | null }>
   signInWithGoogle: () => Promise<{ error: string | null }>
@@ -62,6 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // false and the app prompts a shorter completion flow after first login.
     const metaExperience = user.user_metadata?.experience_level as ExperienceLevel | undefined
     const metaPath = user.user_metadata?.learning_path as LearningPath | undefined
+    const metaSource = user.user_metadata?.signup_source as string | undefined
 
     const newProfile = {
       id: user.id,
@@ -71,6 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       experience_level: metaExperience || 'none',
       learning_path: metaPath || 'standard',
       onboarding_completed: !!(metaExperience && metaPath),
+      signup_source: metaSource || null,
     }
 
     const { data, error } = await supabase
@@ -85,6 +89,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     return data as Profile
+  }, [])
+
+  // Load the OneSignal Web SDK once, regardless of auth state (needed before we can
+  // link/unlink the External ID below or request push permission later on).
+  useEffect(() => {
+    initOneSignal()
   }, [])
 
   // Initialize auth state
@@ -107,8 +117,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           userProfile = await createProfile(session.user)
         }
         setProfile(userProfile)
+        loginOneSignalUser(session.user.id)
       } else {
         setProfile(null)
+        logoutOneSignalUser()
       }
       setLoading(false)
     })
@@ -123,6 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     displayName: string,
     experienceLevel: ExperienceLevel,
     learningPath: LearningPath,
+    signupSource?: string | null,
   ) => {
     if (!supabase) {
       return { error: 'Supabase nicht konfiguriert. Bitte .env Datei pruefen.' }
@@ -136,6 +149,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           full_name: displayName,
           experience_level: experienceLevel,
           learning_path: learningPath,
+          signup_source: signupSource || null,
         },
       },
     })

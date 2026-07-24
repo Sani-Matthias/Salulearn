@@ -10,13 +10,22 @@ type Props = {
   onDone: () => void
 }
 
-type RegisterStep = 'account' | 'experience' | 'path'
-type CompleteStep = 'experience' | 'path'
+type RegisterStep = 'account' | 'experience' | 'path' | 'source'
+type CompleteStep = 'experience' | 'path' | 'source'
 
 const EXPERIENCE_OPTIONS: { value: ExperienceLevel; label: string; desc: string; emoji: string }[] = [
   { value: 'none', label: 'Keine Erfahrung', desc: 'Ich fange bei Null an', emoji: '🌱' },
   { value: 'normal', label: 'Normal', desc: 'Ich kenne die Grundlagen', emoji: '🙂' },
   { value: 'pro', label: 'Erste-Hilfe-Profi', desc: 'Ich habe bereits Erfahrung', emoji: '🚑' },
+]
+
+const SOURCE_OPTIONS: { value: string; label: string; emoji: string }[] = [
+  { value: 'tiktok', label: 'TikTok', emoji: '🎵' },
+  { value: 'instagram', label: 'Instagram', emoji: '📸' },
+  { value: 'facebook', label: 'Facebook', emoji: '👍' },
+  { value: 'friends', label: 'Freunde/Familie', emoji: '🧑‍🤝‍🧑' },
+  { value: 'google', label: 'Google', emoji: '🔍' },
+  { value: 'other', label: 'Sonstiges', emoji: '✨' },
 ]
 
 export default function OnboardingModal({ mode, onClose, onDone }: Props) {
@@ -31,7 +40,7 @@ export default function OnboardingModal({ mode, onClose, onDone }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [confirmSent, setConfirmSent] = useState(false)
 
-  const steps: (RegisterStep | CompleteStep)[] = mode === 'register' ? ['account', 'experience', 'path'] : ['experience', 'path']
+  const steps: (RegisterStep | CompleteStep)[] = mode === 'register' ? ['account', 'experience', 'path', 'source'] : ['experience', 'path', 'source']
   const stepIdx = steps.indexOf(step)
 
   const handleAccountSubmit = (e: React.FormEvent) => {
@@ -47,12 +56,12 @@ export default function OnboardingModal({ mode, onClose, onDone }: Props) {
     setStep('path')
   }
 
-  const finish = async () => {
+  const finish = async (chosenSource: string | null) => {
     setLoading(true)
     setError(null)
 
     if (mode === 'register') {
-      const { error } = await signUp(email, password, username.trim(), experience!, 'standard')
+      const { error } = await signUp(email, password, username.trim(), experience!, 'standard', chosenSource)
       setLoading(false)
       if (error) { setError(error); setStep('account'); return }
       setConfirmSent(true)
@@ -63,11 +72,14 @@ export default function OnboardingModal({ mode, onClose, onDone }: Props) {
       experience_level: experience!,
       learning_path: 'standard',
       onboarding_completed: true,
+      signup_source: chosenSource,
     })
     setLoading(false)
     if (error) { setError(error); return }
     onDone()
   }
+
+  const handleSourcePick = (value: string | null) => finish(value)
 
   if (confirmSent) {
     return (
@@ -154,7 +166,7 @@ export default function OnboardingModal({ mode, onClose, onDone }: Props) {
             <div className="modal-title">Dein Lernpfad 🧭</div>
             <div className="modal-subtitle">Wie möchtest du lernen?</div>
             <div className="path-choice-row">
-              <button type="button" className="path-choice-btn" disabled={loading} onClick={finish}>
+              <button type="button" className="path-choice-btn" disabled={loading} onClick={() => setStep('source')}>
                 <span style={{ fontSize: 28 }}>📘</span>
                 <div style={{ fontWeight: 800 }}>Standard</div>
                 <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)' }}>Der klassische Kurs</div>
@@ -165,7 +177,31 @@ export default function OnboardingModal({ mode, onClose, onDone }: Props) {
                 <span className="path-choice-badge">Demnächst verfügbar</span>
               </button>
             </div>
-            {loading && <div className="modal-subtitle" style={{ marginTop: 12, textAlign: 'center' }}>Konto wird erstellt...</div>}
+          </>
+        )}
+
+        {step === 'source' && (
+          <>
+            <div className="modal-title">Woher kennst du SaluLearn? 👀</div>
+            <div className="modal-subtitle">Hilf uns zu verstehen, wie du zu uns gefunden hast</div>
+            <div className="source-grid">
+              {SOURCE_OPTIONS.map(opt => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className="source-btn"
+                  disabled={loading}
+                  onClick={() => handleSourcePick(opt.value)}
+                >
+                  <span className="source-btn-emoji">{opt.emoji}</span>
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <button type="button" className="source-skip-link" disabled={loading} onClick={() => handleSourcePick(null)}>
+              Überspringen
+            </button>
+            {loading && <div className="modal-subtitle" style={{ marginTop: 12, textAlign: 'center' }}>{mode === 'register' ? 'Konto wird erstellt...' : 'Wird gespeichert...'}</div>}
           </>
         )}
       </div>

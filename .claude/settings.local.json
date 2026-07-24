@@ -65,7 +65,15 @@
       "Bash(lsof -ti:5173 -sTCP:LISTEN)",
       "Bash(xargs -r kill)",
       "Bash(nohup npx vite --port 5173)",
-      "Bash(node test-analytics-smoke.js)"
+      "Bash(node test-analytics-smoke.js)",
+      "Bash(curl -s -A \"Mozilla/5.0 \\(Windows NT 10.0; Win64; x64\\) AppleWebKit/537.36 \\(KHTML, like Gecko\\) Chrome/120.0.0.0 Safari/537.36\" \"https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500;700&display=swap\" -o /tmp/claude-1000/-workspaces-Salulearn/a5022f18-d5d9-4bb4-8c11-263869f32bf4/scratchpad/fonts.css)",
+      "Bash(curl -sL \"https://fonts.gstatic.com/s/dmsans/v17/rP2Yp2ywxg089UriI5-g4vlH9VoD8Cmcqbu0-K4.woff2\" -o dmsans-400-latin.woff2)",
+      "Bash(curl -sL \"https://fonts.gstatic.com/s/dmsans/v17/rP2Yp2ywxg089UriI5-g4vlH9VoD8Cmcqbu6-K6h9Q.woff2\" -o dmsans-400-latin-ext.woff2)",
+      "Bash(curl -sL \"https://fonts.gstatic.com/s/dmsans/v17/rP2Yp2ywxg089UriI5-g4vlH9VoD8Cmcqbu0-K4.woff2\" -o dmsans-700-latin.woff2)",
+      "Bash(curl -sL \"https://fonts.gstatic.com/s/dmsans/v17/rP2Yp2ywxg089UriI5-g4vlH9VoD8Cmcqbu6-K6h9Q.woff2\" -o dmsans-700-latin-ext.woff2)",
+      "Bash(curl -sL \"https://fonts.gstatic.com/s/syne/v24/8vIH7w4qzmVxm2BL9A.woff2\" -o syne-700-latin.woff2)",
+      "Bash(awk '/font-family: .DM Sans./{p=1} p{print} /}/{if\\(p\\){print \"---\"; p=0}}' /tmp/claude-1000/-workspaces-Salulearn/a5022f18-d5d9-4bb4-8c11-263869f32bf4/scratchpad/fonts.css)",
+      "Bash(xargs -I{} sh -c 'echo ==={}===; cat {}')"
     ]
   }
 }
