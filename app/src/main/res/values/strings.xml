@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SaluLearn</string>
+    <string name="nav_learn">Lernen</string>
+    <string name="nav_training">Training</string>
+    <string name="nav_leaderboard">Rangliste</string>
+    <string name="nav_shop">Shop</string>
+    <string name="nav_profile">Profil</string>
+    <string name="login_button">Einloggen</string>
+    <string name="lesson_not_found">Lektion nicht gefunden</string>
+    <string name="back">Zurück</string>
+    <string name="continue_arrow">Weiter →</string>
+    <string name="start_lesson">Los geht\'s!</string>
+    <string name="check_answer">Prüfen</string>
+    <string name="choose_correct_answer">Wähle die richtige Antwort</string>
+    <string name="true_or_false">Richtig oder Falsch?</string>
+    <string name="order_items_prompt">Bringe in die richtige Reihenfolge</string>
+    <string name="correct_title">Richtig!</string>
+    <string name="wrong_title">Nicht ganz...</string>
+    <string name="true_label">RICHTIG</string>
+    <string name="false_label">FALSCH</string>
+    <string name="lesson_done_title">Lektion fertig!</string>
+    <string name="lesson_done_sub">Du hast alle Fragen beantwortet.</string>
+    <string name="see_results">Ergebnisse sehen</string>
+    <string name="complete_title">Super gemacht!</string>
+    <string name="training_title">Trainingscenter</string>
+    <string name="leaderboard_title">Rangliste</string>
+    <string name="leaderboard_subtitle">Wöchentliche Liga</string>
+    <string name="shop_title">Shop</string>
+    <string name="profile_title">Profil</string>
+    <string name="blog_title">SaluLearn Blog</string>
+    <string name="blog_subtitle">Erste Hilfe Wissen · Tipps · Lernhilfen</string>
+</resources>

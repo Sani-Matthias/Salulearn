@@ -1,101 +1,55 @@
-# SaluLearn
+# SaluLearn (Android)
 
-A modern, gamified learning platform built with React, TypeScript, and Supabase. SaluLearn provides an interactive dashboard for tracking course progress, managing daily missions, and personalizing the learning experience.
+SaluLearn ist eine gamifizierte Erste-Hilfe-Lern-App nach österreichischen Erste-Hilfe-Leitlinien, entwickelt mit **Kotlin**, **Jetpack Compose**, **Material Design 3**, **Navigation Compose** und **Room**.
 
 ## Tech Stack
 
 | Layer | Technology |
 |---|---|
-| Frontend | React 19, TypeScript, Vite |
-| Styling | Tailwind CSS, Framer Motion |
-| State Management | Zustand |
-| Backend / Auth | Supabase |
-| Routing | React Router v7 |
-| Deployment | Vercel |
+| UI | Jetpack Compose, Material 3, Adaptive Navigation (BottomBar / NavigationRail) |
+| Architecture | MVVM + Repository Pattern (`SaluViewModel`, `SaluRepository`) |
+| Navigation | Navigation Compose (`@Serializable` type-safe routes) |
+| Local Persistence | Room Database + KSP (`ProgressEntity`, `UserProfileEntity`, `LeagueMemberEntity`) |
+| Image Loading | Coil (`AsyncImage`) + Android Zero-Permission Photo Picker |
+| Serialization | `kotlinx.serialization` |
+| Fonts | Local `.ttf` Google Fonts (Nunito, Syne, DM Sans) |
+
+## Features
+
+- **10 Erste-Hilfe-Module / 30 Lektionen** mit interaktiven Lernschritten (Theorie-Folien, Multiple Choice, Richtig/Falsch, Reihenfolge-Aufgaben)
+- **Gamification**: XP, Münzen (`xp / 5`), Herzen-System (max. 5 Herzen, automatische Regeneration 1 Herz/Stunde, `∞` für Pro), Tages-Streak und Konfetti-Abschlussbildschirm
+- **Trainingscenter**: Unbegrenzte Quiz-Runden aus bereits abgeschlossenen Lektionen (+2 XP pro richtiger Antwort) mit Ergebnis-Ring und Fehleranalyse
+- **Wöchentliche Ligen & Rangliste**: 6 Ligen (Bronze bis Diamant) mit Aufstiegs- (Top 10), Halte- (11–20) und Abstiegszonen (> 20)
+- **Shop & Themes**: Avatar-Rahmen (`Bronze`, `Gold`, `Neon`, `Flamme`, animierter `Pro`-Rahmen) und dynamische Farb-Themes (`Waldgrün`, `Tiefblau`, `Sonnenuntergang`)
+- **Konto & Onboarding**: 4-Schritte-Onboarding (Konto, Erfahrung, Lernpfad, Herkunft), Profilbild via Photo Picker, Namensänderung, 10 Erfolgs-Abzeichen und Offline-Blog-Artikel
+- **Kategoriewechsler**: Erste Hilfe (aktiv) sowie Vorschau-Seiten für Ernährung, Fitness, Mental Health und Prävention
 
 ## Project Structure
 
 ```
-src/
-├── main.tsx              # App entry point — React + router setup
-├── App.tsx               # Root layout: sidebar, top bar, route definitions
-├── pages/                # One file per route (Home, Learn, Lesson, Profile, Login)
-├── components/           # Reusable UI components
-├── contexts/
-│   └── AuthContext.tsx   # Authentication state and user profile
-├── services/             # Progress logic, sync, local storage
-├── data/                 # Static course/mission data
-└── lib/                  # Supabase client and utility helpers
+app/src/main/java/com/example/
+├── MainActivity.kt
+├── model/                 # LessonModels, AppModels (UserProfile, ProgressState, League, Shop)
+├── data/
+│   ├── catalog/           # LessonCatalog (LessonsPart1, LessonsPart2), AppCatalog
+│   ├── local/             # Room Entities, DAOs, SaluDatabase
+│   └── repository/        # SaluRepository (Streaks, Herzen, XP, Shop, Liga)
+├── viewmodel/             # SaluViewModel
+└── ui/
+    ├── theme/             # Color, Type, Theme (inkl. Waldgrün, Tiefblau, Sonnenuntergang)
+    ├── components/        # SaluComponents, AuthAndOnboardingModals
+    ├── screens/           # Home, Lesson, Training, Leaderboard, Shop, Profile, SecondaryScreens
+    └── navigation/        # SaluNavHost
 ```
 
-## Getting Started
+## Notes & Stubbed Integrations
 
-### Prerequisites
+- **Local Persistence & Auth**: Authentifizierung, Fortschritt und Liga-Daten werden lokal in Room gespeichert (ohne Supabase-Backend). Demo-Mitglieder in der wöchentlichen Liga werden lokal generiert.
+- **SaluLearn Pro (Billing)**: Die Pro-Upgrade-Aktion enthält einen Platzhalter-TODO für die Integration von **Google Play Billing** (im Web-Original über Stripe).
+- **Push Notifications**: Fordert `POST_NOTIFICATIONS` auf Android 13+ über den Runtime-Berechtigungsdialog an; serverseitiges Push-Scheduling (OneSignal) ist nicht angebunden.
 
-- Node.js 18+
-- A [Supabase](https://supabase.com) project with the schema from `supabase/schema.sql`
-
-### Installation
+## Build
 
 ```bash
-git clone https://github.com/your-org/salulearn.git
-cd salulearn
-npm install
+gradle :app:assembleDebug
 ```
-
-### Environment Variables
-
-Create a `.env.local` file in the project root:
-
-```env
-VITE_SUPABASE_URL=your_supabase_url
-VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
-```
-
-### Development
-
-```bash
-npm run dev
-```
-
-### Production Build
-
-```bash
-npm run build
-npm run preview   # optional local preview
-```
-
-### Deploy to Vercel
-
-```bash
-npx vercel --prod
-```
-
-## Key Configuration Points
-
-| File | Purpose |
-|---|---|
-| `src/App.tsx` — `dailyMissions` | Edit mission text and completion targets |
-| `src/App.tsx` — `defaultProgress` | Set initial coins, hearts, and XP values |
-| `src/App.tsx` — `<Routes>` | Add or remove application routes |
-
-## Troubleshooting
-
-**TypeScript error `TS6133` (unused variable)**
-Remove the unused variable from the `const` assignment in the indicated file.
-
-**Vercel deployment failure**
-Inspect the deployment logs:
-```bash
-npx vercel inspect <deployment-id> --logs
-```
-
-## Contributing
-
-1. Create a feature branch from `main`
-2. Make your changes and run `npm run build` to verify there are no errors
-3. Open a pull request with a clear description of the change
-
-## License
-
-Private — all rights reserved.
