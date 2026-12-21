@@ -110,6 +110,7 @@ data class ProgressState(
         const val MAX_HEARTS = 5
         const val TOTAL_LESSONS = 30
         const val HEART_REGEN_MS = 3_600_000L
+        const val HEART_REFILL_PRICE = 50
     }
 }
 

@@ -60,6 +60,8 @@ private data class TrainingQuestion(
 )
 
 private enum class TrainingPhase {
+    HUB,
+    CPR,
     LOBBY,
     QUIZ,
     RESULTS
@@ -71,7 +73,8 @@ fun TrainingScreen(
     onXpEarned: (Int) -> Unit,
     onExit: () -> Unit
 ) {
-    BackHandler { onExit() }
+    var phase by remember { mutableStateOf(TrainingPhase.HUB) }
+    BackHandler { if (phase == TrainingPhase.HUB) onExit() else phase = TrainingPhase.HUB }
 
     val palette = LocalSaluPalette.current
     val pool = remember(progress.completedLessons) {
@@ -87,7 +90,6 @@ fun TrainingScreen(
         }
     }
 
-    var phase by remember { mutableStateOf(TrainingPhase.LOBBY) }
     var selectedSize by remember { mutableIntStateOf(10) }
     var questions by remember { mutableStateOf<List<TrainingQuestion>>(emptyList()) }
     var qIdx by remember { mutableIntStateOf(0) }
@@ -128,6 +130,18 @@ fun TrainingScreen(
             .navigationBarsPadding()
     ) {
         when (phase) {
+            TrainingPhase.HUB -> TrainingHub(
+                questionCount = pool.size,
+                onPracticeLessons = { phase = TrainingPhase.LOBBY },
+                onCpr = { phase = TrainingPhase.CPR },
+                onExit = onExit
+            )
+
+            TrainingPhase.CPR -> CprTrainerScreen(
+                onXpEarned = onXpEarned,
+                onExit = { phase = TrainingPhase.HUB }
+            )
+
             TrainingPhase.LOBBY -> {
                 val availableSizes = listOf(5, 10, 15).filter { it <= pool.size }
                 val effectiveSize = if (availableSizes.contains(selectedSize)) {
@@ -149,7 +163,7 @@ fun TrainingScreen(
                             .clip(CircleShape)
                             .background(palette.surface)
                             .border(2.dp, palette.border, CircleShape)
-                            .clickable(onClick = onExit)
+                            .clickable { phase = TrainingPhase.HUB }
                             .testTag("training_exit_button"),
                         contentAlignment = Alignment.Center
                     ) {
@@ -331,7 +345,7 @@ fun TrainingScreen(
                             .clip(CircleShape)
                             .background(palette.surface)
                             .border(2.dp, palette.border, CircleShape)
-                            .clickable(onClick = onExit)
+                            .clickable { phase = TrainingPhase.HUB }
                             .testTag("training_quiz_exit"),
                         contentAlignment = Alignment.Center
                     ) {
@@ -555,11 +569,155 @@ fun TrainingScreen(
                     SaluButton(
                         text = "Beenden",
                         variant = SaluButtonVariant.INFO,
-                        onClick = onExit,
+                        onClick = { phase = TrainingPhase.HUB },
                         testTagName = "training_finish_button"
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TrainingHub(
+    questionCount: Int,
+    onPracticeLessons: () -> Unit,
+    onCpr: () -> Unit,
+    onExit: () -> Unit
+) {
+    val palette = LocalSaluPalette.current
+    Column(modifier = Modifier.fillMaxSize()) {
+        // Top Bar
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(palette.surface)
+                    .border(2.dp, palette.border, CircleShape)
+                    .clickable(onClick = onExit)
+                    .testTag("training_hub_exit"),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(text = "✕", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = palette.textMuted)
+            }
+            Text(
+                text = "🎯 Trainingscenter",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = palette.text,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(modifier = Modifier.size(40.dp))
+        }
+        HorizontalDivider(thickness = 2.dp, color = palette.border)
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .widthIn(max = 600.dp)
+                .align(Alignment.CenterHorizontally)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            SaluButton(
+                text = "📚 Lektionen üben",
+                onClick = onPracticeLessons,
+                testTagName = "training_practice_lessons"
+            )
+            Text(
+                text = if (questionCount > 0) "$questionCount Fragen aus deinen abgeschlossenen Lektionen" else "Schließe zuerst Lektionen ab, um sie hier zu üben",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = palette.textMuted,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            // Section header with divider line
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "INTERAKTIVES LERNEN",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Black,
+                    color = palette.textMuted,
+                    letterSpacing = 0.8.sp
+                )
+                HorizontalDivider(
+                    modifier = Modifier.weight(1f),
+                    thickness = 2.dp,
+                    color = palette.border
+                )
+            }
+
+            InteractiveExerciseCard(
+                emoji = "🫀",
+                title = "Herzdruckmassage",
+                description = "Drück im richtigen Takt – 100 bis 120 Mal pro Minute",
+                onClick = onCpr,
+                testTagName = "training_cpr_card"
+            )
+
+            Text(
+                text = "Weitere interaktive Übungen folgen bald ✨",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = palette.textMuted,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+@Composable
+private fun InteractiveExerciseCard(
+    emoji: String,
+    title: String,
+    description: String,
+    onClick: () -> Unit,
+    testTagName: String
+) {
+    val palette = LocalSaluPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(palette.surface)
+            .border(2.dp, palette.border, RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+            .padding(16.dp)
+            .testTag(testTagName),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(52.dp)
+                .clip(CircleShape)
+                .background(palette.primary.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(text = emoji, fontSize = 28.sp)
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = title, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = palette.text)
+            Text(text = description, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = palette.textMuted)
+        }
+        Text(text = "›", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = palette.textMuted)
     }
 }

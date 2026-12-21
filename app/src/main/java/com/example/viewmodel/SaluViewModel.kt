@@ -36,6 +36,7 @@ data class ToastMessage(
 class SaluViewModel(application: Application) : AndroidViewModel(application) {
     private val db = SaluDatabase.getInstance(application)
     private val repository = SaluRepository(
+        database = db,
         progressDao = db.progressDao(),
         profileDao = db.profileDao(),
         leagueDao = db.leagueDao()
@@ -64,6 +65,9 @@ class SaluViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _showPushModal = MutableStateFlow(false)
     val showPushModal: StateFlow<Boolean> = _showPushModal.asStateFlow()
+
+    private val _showNoHeartsModal = MutableStateFlow(false)
+    val showNoHeartsModal: StateFlow<Boolean> = _showNoHeartsModal.asStateFlow()
 
     private val _showCategorySheet = MutableStateFlow(false)
     val showCategorySheet: StateFlow<Boolean> = _showCategorySheet.asStateFlow()
@@ -136,9 +140,44 @@ class SaluViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun completeLesson(lessonId: String, xpReward: Int, heartsLost: Int) {
+    fun loseHeart() {
         viewModelScope.launch {
-            repository.completeLesson(lessonId, xpReward, heartsLost)
+            val remaining = repository.loseHeart()
+            if (remaining == 0) _showNoHeartsModal.value = true
+        }
+    }
+
+    /** True if the user may start this lesson; otherwise shows the "no hearts" sheet. */
+    fun canStartLesson(lessonId: String): Boolean {
+        val isPro = profile.value?.isPro == true
+        val p = progress.value
+        val ok = isPro || p.hearts > 0 || p.completedLessons.contains(lessonId)
+        if (!ok) _showNoHeartsModal.value = true
+        return ok
+    }
+
+    fun openNoHeartsModal() {
+        _showNoHeartsModal.value = true
+    }
+
+    fun closeNoHeartsModal() {
+        _showNoHeartsModal.value = false
+    }
+
+    fun buyHeartRefill() {
+        viewModelScope.launch {
+            if (repository.buyHeartRefill()) {
+                _showNoHeartsModal.value = false
+                showToast("Herzen aufgefüllt! ❤️", true)
+            } else {
+                showToast("Nicht genug Münzen 🪙", false)
+            }
+        }
+    }
+
+    fun completeLesson(lessonId: String, xpReward: Int) {
+        viewModelScope.launch {
+            repository.completeLesson(lessonId, xpReward)
             checkPushPromptEligibility()
         }
     }

@@ -1,10 +1,12 @@
 package com.example.data.repository
 
+import androidx.room.withTransaction
 import com.example.data.local.LeagueDao
 import com.example.data.local.LeagueEntryEntity
 import com.example.data.local.LeagueMetaEntity
 import com.example.data.local.ProfileDao
 import com.example.data.local.ProgressDao
+import com.example.data.local.SaluDatabase
 import com.example.data.local.UserProfileEntity
 import com.example.data.local.UserProgressEntity
 import com.example.model.ExperienceLevel
@@ -27,11 +29,16 @@ import java.time.temporal.ChronoUnit
 import java.util.UUID
 
 class SaluRepository(
+    private val database: SaluDatabase,
     private val progressDao: ProgressDao,
     private val profileDao: ProfileDao,
     private val leagueDao: LeagueDao
 ) {
     private val json = Json { ignoreUnknownKeys = true }
+
+    // Every read-modify-write runs in a transaction so concurrent writers
+    // (e.g. the 1s heart regen ticker) cannot overwrite a sign-out with stale data.
+    private suspend fun <T> tx(block: suspend () -> T): T = database.withTransaction { block() }
 
     val progressFlow: Flow<ProgressState> = progressDao.observeProgress().map { entity ->
         entity?.toDomain() ?: ProgressState()
@@ -78,7 +85,7 @@ class SaluRepository(
         refreshStreakAndRegen()
     }
 
-    suspend fun refreshStreakAndRegen() {
+    suspend fun refreshStreakAndRegen(): Unit = tx {
         val current = progressDao.getProgressOnce()?.toDomain() ?: ProgressState()
         val (newStreak, isNewDay) = calculateStreak(current.lastActive, current.streak)
         val afterStreak = if (isNewDay) {
@@ -92,33 +99,56 @@ class SaluRepository(
         }
     }
 
-    suspend fun applyHeartRegenTick() {
-        val current = progressDao.getProgressOnce()?.toDomain() ?: return
+    suspend fun applyHeartRegenTick(): Unit = tx {
+        val current = progressDao.getProgressOnce()?.toDomain() ?: return@tx
         val regenerated = applyHeartRegen(current)
         if (regenerated != current) {
             progressDao.upsertProgress(regenerated.toEntity())
         }
     }
 
-    suspend fun completeLesson(lessonId: String, xpReward: Int, heartsLost: Int) {
-        val current = progressDao.getProgressOnce()?.toDomain() ?: ProgressState()
-        if (current.completedLessons.contains(lessonId)) return
+    /** Persists a lost heart immediately (on every wrong answer), like loseHeart() in the web app. */
+    /** Returns the remaining hearts, or null for Pro users (unlimited hearts). */
+    suspend fun loseHeart(): Int? = tx {
+        val current = applyHeartRegen(progressDao.getProgressOnce()?.toDomain() ?: ProgressState())
+        val isPro = profileDao.getProfileOnce()?.takeIf { it.isLoggedIn }?.isPro == true
+        if (isPro) return@tx null
+        val hearts = (current.hearts - 1).coerceAtLeast(0)
+        val lastRegen = if (hearts < ProgressState.MAX_HEARTS && current.lastHeartRegenAtMillis == null) {
+            System.currentTimeMillis()
+        } else {
+            current.lastHeartRegenAtMillis
+        }
+        progressDao.upsertProgress(current.copy(hearts = hearts, lastHeartRegenAtMillis = lastRegen).toEntity())
+        hearts
+    }
+
+    /** Refills all hearts for coins. Returns false if hearts are already full or coins are insufficient. */
+    suspend fun buyHeartRefill(): Boolean = tx {
+        val current = applyHeartRegen(progressDao.getProgressOnce()?.toDomain() ?: ProgressState())
+        val price = ProgressState.HEART_REFILL_PRICE
+        if (current.hearts >= ProgressState.MAX_HEARTS || current.coins < price) return@tx false
+        progressDao.upsertProgress(
+            current.copy(
+                hearts = ProgressState.MAX_HEARTS,
+                lastHeartRegenAtMillis = null,
+                coins = current.coins - price
+            ).toEntity()
+        )
+        true
+    }
+
+    suspend fun completeLesson(lessonId: String, xpReward: Int): Unit = tx {
+        // Hearts were already deducted via loseHeart(); just apply pending regen.
+        val current = applyHeartRegen(progressDao.getProgressOnce()?.toDomain() ?: ProgressState())
+        if (current.completedLessons.contains(lessonId)) return@tx
 
         val isPro = profileDao.getProfileOnce()?.takeIf { it.isLoggedIn }?.isPro == true
         val completedLessons = current.completedLessons + lessonId
         val completion = completedLessons.size.toFloat() / ProgressState.TOTAL_LESSONS.toFloat()
         val gainedXp = if (isPro) (xpReward * 1.5f).toInt() else xpReward
         val points = current.points + gainedXp
-        val hearts = if (isPro) {
-            current.hearts
-        } else {
-            (current.hearts - heartsLost).coerceIn(0, ProgressState.MAX_HEARTS)
-        }
-        val lastRegen = if (hearts < ProgressState.MAX_HEARTS && current.lastHeartRegenAtMillis == null) {
-            System.currentTimeMillis()
-        } else {
-            current.lastHeartRegenAtMillis
-        }
+        val hearts = current.hearts
         val coins = current.coins + (gainedXp / 5)
         val (streak, isNewDay) = calculateStreak(current.lastActive, current.streak)
         val today = LocalDate.now().toString()
@@ -127,8 +157,6 @@ class SaluRepository(
             completedLessons = completedLessons,
             completion = completion,
             points = points,
-            hearts = hearts,
-            lastHeartRegenAtMillis = lastRegen,
             coins = coins,
             streak = streak,
             lastActive = if (isNewDay) today else current.lastActive,
@@ -138,8 +166,8 @@ class SaluRepository(
         addLeagueXp(gainedXp)
     }
 
-    suspend fun addTrainingXp(xp: Int) {
-        if (xp <= 0) return
+    suspend fun addTrainingXp(xp: Int): Unit = tx {
+        if (xp <= 0) return@tx
         val current = progressDao.getProgressOnce()?.toDomain() ?: ProgressState()
         val isPro = profileDao.getProfileOnce()?.takeIf { it.isLoggedIn }?.isPro == true
         val gainedXp = if (isPro) (xp * 1.5f).toInt() else xp
@@ -154,24 +182,24 @@ class SaluRepository(
         addLeagueXp(gainedXp)
     }
 
-    suspend fun purchaseItem(item: ShopItem): Boolean {
+    suspend fun purchaseItem(item: ShopItem): Boolean = tx {
         val current = progressDao.getProgressOnce()?.toDomain() ?: ProgressState()
         if (current.inventory.contains(item.id) || item.proOnly || current.coins < item.price) {
-            return false
+            return@tx false
         }
         val updated = current.copy(
             coins = current.coins - item.price,
             inventory = current.inventory + item.id
         )
         progressDao.upsertProgress(updated.toEntity())
-        return true
+        true
     }
 
-    suspend fun equipItem(type: ShopItemType, itemId: String?) {
+    suspend fun equipItem(type: ShopItemType, itemId: String?): Unit = tx {
         val current = progressDao.getProgressOnce()?.toDomain() ?: ProgressState()
         val isPro = profileDao.getProfileOnce()?.takeIf { it.isLoggedIn }?.isPro == true
         val owned = itemId == null || current.inventory.contains(itemId) || (itemId == "frame_pro" && isPro)
-        if (!owned) return
+        if (!owned) return@tx
 
         val updated = when (type) {
             ShopItemType.FRAME -> current.copy(equippedFrame = itemId)
@@ -246,8 +274,8 @@ class SaluRepository(
     suspend fun completeOnboardingForExistingUser(
         experienceLevel: ExperienceLevel,
         signupSource: String?
-    ) {
-        val existing = profileDao.getProfileOnce() ?: return
+    ): Unit = tx {
+        val existing = profileDao.getProfileOnce() ?: return@tx
         profileDao.upsertProfile(
             existing.copy(
                 experienceLevel = experienceLevel.key,
@@ -258,10 +286,10 @@ class SaluRepository(
         )
     }
 
-    suspend fun updateDisplayName(newName: String) {
-        val existing = profileDao.getProfileOnce() ?: return
+    suspend fun updateDisplayName(newName: String): Unit = tx {
+        val existing = profileDao.getProfileOnce() ?: return@tx
         val trimmed = newName.trim()
-        if (trimmed.isEmpty()) return
+        if (trimmed.isEmpty()) return@tx
         profileDao.upsertProfile(existing.copy(displayName = trimmed))
         val entry = leagueDao.getCurrentUserEntry()
         if (entry != null) {
@@ -269,8 +297,8 @@ class SaluRepository(
         }
     }
 
-    suspend fun updateAvatarUri(uri: String) {
-        val existing = profileDao.getProfileOnce() ?: return
+    suspend fun updateAvatarUri(uri: String): Unit = tx {
+        val existing = profileDao.getProfileOnce() ?: return@tx
         profileDao.upsertProfile(existing.copy(avatarUri = uri))
         val entry = leagueDao.getCurrentUserEntry()
         if (entry != null) {
@@ -278,8 +306,8 @@ class SaluRepository(
         }
     }
 
-    suspend fun updatePushStatus(status: PushPermissionStatus, lessonCount: Int) {
-        val existing = profileDao.getProfileOnce() ?: return
+    suspend fun updatePushStatus(status: PushPermissionStatus, lessonCount: Int): Unit = tx {
+        val existing = profileDao.getProfileOnce() ?: return@tx
         profileDao.upsertProfile(
             existing.copy(
                 pushPermissionStatus = status.key,
@@ -288,7 +316,7 @@ class SaluRepository(
         )
     }
 
-    suspend fun signOut() {
+    suspend fun signOut(): Unit = tx {
         val existing = profileDao.getProfileOnce()
         if (existing != null) {
             profileDao.upsertProfile(existing.copy(isLoggedIn = false))
@@ -346,8 +374,13 @@ class SaluRepository(
         }
 
         fun applyHeartRegen(state: ProgressState, nowMillis: Long = System.currentTimeMillis()): ProgressState {
-            val start = state.lastHeartRegenAtMillis ?: return state
-            if (state.hearts >= ProgressState.MAX_HEARTS) return state
+            // Self-heal inconsistent states so regen can never get stuck:
+            // full hearts -> no running timer; missing hearts -> timer must run.
+            if (state.hearts >= ProgressState.MAX_HEARTS) {
+                return if (state.lastHeartRegenAtMillis != null) state.copy(lastHeartRegenAtMillis = null) else state
+            }
+            val start = state.lastHeartRegenAtMillis
+                ?: return state.copy(lastHeartRegenAtMillis = nowMillis)
 
             val elapsed = (nowMillis - start).coerceAtLeast(0L)
             val heartsToAdd = (elapsed / ProgressState.HEART_REGEN_MS).toInt()

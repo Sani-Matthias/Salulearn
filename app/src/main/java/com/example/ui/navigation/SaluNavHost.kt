@@ -49,6 +49,7 @@ import com.example.model.CategoryId
 import com.example.ui.components.AppTab
 import com.example.ui.components.AuthModalSheet
 import com.example.ui.components.CategorySwitcherSheet
+import com.example.ui.components.NoHeartsSheet
 import com.example.ui.components.OnboardingModalSheet
 import com.example.ui.components.PushPermissionSheet
 import com.example.ui.components.SaluBottomNavBar
@@ -106,6 +107,7 @@ fun SaluNavHost(viewModel: SaluViewModel) {
     val onboardingMode by viewModel.onboardingMode.collectAsStateWithLifecycle()
     val showPushModal by viewModel.showPushModal.collectAsStateWithLifecycle()
     val showCategorySheet by viewModel.showCategorySheet.collectAsStateWithLifecycle()
+    val showNoHeartsModal by viewModel.showNoHeartsModal.collectAsStateWithLifecycle()
     val toast by viewModel.toast.collectAsStateWithLifecycle()
 
     val palette = LocalSaluPalette.current
@@ -275,7 +277,7 @@ fun SaluNavHost(viewModel: SaluViewModel) {
                                 onStartLesson = { lessonId ->
                                     if (profile == null) {
                                         viewModel.openRegisterOnboarding()
-                                    } else {
+                                    } else if (viewModel.canStartLesson(lessonId)) {
                                         navController.navigate(LessonRoute(lessonId))
                                     }
                                 }
@@ -300,9 +302,10 @@ fun SaluNavHost(viewModel: SaluViewModel) {
                             LessonScreen(
                                 lessonId = route.lessonId,
                                 progress = progress,
-                                onComplete = { id, xp, heartsLost ->
-                                    viewModel.completeLesson(id, xp, heartsLost)
+                                onComplete = { id, xp ->
+                                    viewModel.completeLesson(id, xp)
                                 },
+                                onHeartLost = { viewModel.loseHeart() },
                                 onExit = {
                                     navController.popBackStack()
                                 }
@@ -380,6 +383,30 @@ fun SaluNavHost(viewModel: SaluViewModel) {
                     }
                 },
                 onDismiss = { viewModel.closeCategorySheet() }
+            )
+        }
+
+        // Out of hearts: close automatically once a heart has regenerated
+        LaunchedEffect(showNoHeartsModal, progress.hearts) {
+            if (showNoHeartsModal && progress.hearts > 0) viewModel.closeNoHeartsModal()
+        }
+
+        if (showNoHeartsModal) {
+            val inLesson = destination?.hasRoute<LessonRoute>() == true
+            NoHeartsSheet(
+                countdownSeconds = heartCountdown,
+                coins = progress.coins,
+                onBuyRefill = { viewModel.buyHeartRefill() },
+                onGetPro = {
+                    viewModel.closeNoHeartsModal()
+                    if (inLesson) navController.popBackStack()
+                    navigateToTab(AppTab.SHOP)
+                },
+                onDismiss = {
+                    viewModel.closeNoHeartsModal()
+                    // Without hearts the lesson cannot continue
+                    if (inLesson && progress.hearts <= 0) navController.popBackStack()
+                }
             )
         }
 

@@ -59,7 +59,8 @@ import com.example.ui.theme.White
 fun LessonScreen(
     lessonId: String,
     progress: ProgressState,
-    onComplete: (lessonId: String, xpReward: Int, heartsLost: Int) -> Unit,
+    onComplete: (lessonId: String, xpReward: Int) -> Unit,
+    onHeartLost: () -> Unit,
     onExit: () -> Unit
 ) {
     BackHandler { onExit() }
@@ -92,8 +93,7 @@ fun LessonScreen(
     var showFeedback by remember { mutableStateOf(false) }
     var isCorrect by remember { mutableStateOf(false) }
     var orderItems by remember { mutableStateOf<List<Int>>(emptyList()) }
-    var hearts by remember { mutableIntStateOf(progress.hearts) }
-    var heartsLost by remember { mutableIntStateOf(0) }
+    val hearts = progress.hearts
     var showComplete by remember { mutableStateOf(false) }
 
     val step = lesson.steps.getOrNull(stepIdx)
@@ -177,7 +177,7 @@ fun LessonScreen(
                     text = "Weiter →",
                     variant = SaluButtonVariant.SUCCESS,
                     onClick = {
-                        onComplete(lesson.id, lesson.xpReward, heartsLost)
+                        onComplete(lesson.id, lesson.xpReward)
                         onExit()
                     },
                     testTagName = "lesson_complete_continue"
@@ -364,8 +364,7 @@ fun LessonScreen(
                             val ok = idx == step.correctIndex
                             isCorrect = ok
                             if (!ok && !alreadyCompleted) {
-                                hearts = (hearts - 1).coerceAtLeast(0)
-                                heartsLost += 1
+                                onHeartLost()
                             }
                             showFeedback = true
                         }
@@ -383,8 +382,7 @@ fun LessonScreen(
                             val ok = answer == step.correct
                             isCorrect = ok
                             if (!ok && !alreadyCompleted) {
-                                hearts = (hearts - 1).coerceAtLeast(0)
-                                heartsLost += 1
+                                onHeartLost()
                             }
                             showFeedback = true
                         }
@@ -407,8 +405,7 @@ fun LessonScreen(
                             val ok = orderItems == step.correctOrder
                             isCorrect = ok
                             if (!ok && !alreadyCompleted) {
-                                hearts = (hearts - 1).coerceAtLeast(0)
-                                heartsLost += 1
+                                onHeartLost()
                             }
                             showFeedback = true
                         }
