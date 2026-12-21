@@ -13,18 +13,32 @@ export default function PushPermissionModal({ lessonCount, onDone }: Props) {
 
   const handleYes = async () => {
     setLoading(true)
-    const granted = await requestPushPermission()
-    await updateProfile({
-      push_permission_status: granted ? 'granted' : 'dismissed',
-      push_prompt_lesson_count: lessonCount,
-    })
-    setLoading(false)
-    onDone()
+    try {
+      const result = await requestPushPermission()
+      await updateProfile({
+        // If push couldn't start at all, treat it like "later" so we ask again next time
+        push_permission_status: result === 'granted' ? 'granted' : result === 'denied' ? 'dismissed' : 'later',
+        push_prompt_lesson_count: lessonCount,
+      })
+    } catch (err) {
+      console.error('Push permission flow failed:', err)
+    } finally {
+      // Always close — the user must never get stuck on "Einen Moment…"
+      setLoading(false)
+      onDone()
+    }
   }
 
   const handleLater = async () => {
-    await updateProfile({ push_permission_status: 'later', push_prompt_lesson_count: lessonCount })
-    onDone()
+    setLoading(true)
+    try {
+      await updateProfile({ push_permission_status: 'later', push_prompt_lesson_count: lessonCount })
+    } catch (err) {
+      console.error('Saving push choice failed:', err)
+    } finally {
+      setLoading(false)
+      onDone()
+    }
   }
 
   return (
