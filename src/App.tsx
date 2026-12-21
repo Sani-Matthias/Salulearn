@@ -1,4 +1,4 @@
-import { useState, useEffect, lazy, Suspense } from 'react'
+import { useState, useEffect, useRef, lazy, Suspense } from 'react'
 import { Routes, Route, useLocation, useNavigate } from 'react-router-dom'
 import { Analytics } from '@vercel/analytics/react'
 import { SpeedInsights } from '@vercel/speed-insights/react'
@@ -17,7 +17,11 @@ import {
   secondsUntilNextHeart,
   purchaseItem,
   equipItem,
+  loseHeart,
+  buyHeartRefill,
+  clearLocalProgress,
   MAX_HEARTS,
+  HEART_REFILL_PRICE,
 } from './services/progressService'
 import { addLeagueXp } from './services/leagueService'
 import type { ShopItem } from './data/shopCatalog'
@@ -27,6 +31,7 @@ import OnboardingModal from './components/OnboardingModal'
 import CategorySwitcher from './components/CategorySwitcher'
 import PushPermissionModal from './components/PushPermissionModal'
 import InstallPromptModal from './components/InstallPromptModal'
+import NoHeartsModal from './components/NoHeartsModal'
 import { useInstallPrompt } from './hooks/useDeviceInfo'
 import { decideGrowthModal, markInstallDismissed, type GrowthModalKind } from './lib/growthPrompts'
 
@@ -54,6 +59,10 @@ function AppContent() {
   const [growthModal, setGrowthModal] = useState<GrowthModalKind | null>(null)
   const [synced, setSynced] = useState(false)
   const [heartCountdown, setHeartCountdown] = useState<number | null>(null)
+  const [showNoHearts, setShowNoHearts] = useState(false)
+  const [toast, setToast] = useState<string | null>(null)
+  const progressRef = useRef(progress)
+  progressRef.current = progress
   const location = useLocation()
   const navigate = useNavigate()
   const { isInstallable, promptInstall } = useInstallPrompt()
@@ -116,6 +125,17 @@ function AppContent() {
     if (!user) setSynced(false)
   }, [user])
 
+  // Close the "no hearts" sheet automatically once a heart is back
+  useEffect(() => {
+    if (showNoHearts && progress.hearts > 0) setShowNoHearts(false)
+  }, [showNoHearts, progress.hearts])
+
+  useEffect(() => {
+    if (!toast) return
+    const id = setTimeout(() => setToast(null), 3000)
+    return () => clearTimeout(id)
+  }, [toast])
+
   // Apply equipped theme as a data attribute so CSS can override accent colors
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', progress.equippedTheme ?? '')
@@ -153,15 +173,65 @@ function AppContent() {
     fn()
   }
 
-  const handleCompleteLesson = (lessonId: string, xpReward: number, heartsLost: number) => {
+  const handleCompleteLesson = (lessonId: string, xpReward: number) => {
     setProgress(prev => {
-      const next = completeLesson(prev, lessonId, xpReward, heartsLost, isPro)
+      const next = completeLesson(prev, lessonId, xpReward, isPro)
       if (user && isOnlineMode) {
         saveCloudProgress(user.id, next)
         addLeagueXp(user.id, xpReward)
       }
       return next
     })
+  }
+
+  // Called on every wrong answer — the heart is saved immediately (local + cloud),
+  // so leaving the lesson early can't bring it back.
+  const handleHeartLost = () => {
+    if (isPro) return
+    const next = loseHeart(progressRef.current)
+    progressRef.current = next
+    setProgress(next)
+    if (user && isOnlineMode) saveCloudProgress(user.id, next)
+    if (next.hearts <= 0) setShowNoHearts(true)
+  }
+
+  const handleBuyRefill = () => {
+    const prev = progressRef.current
+    const next = buyHeartRefill(prev)
+    if (next === prev) {
+      setToast(prev.hearts >= MAX_HEARTS ? 'Deine Herzen sind schon voll!' : `Du brauchst ${HEART_REFILL_PRICE} 🪙`)
+      return
+    }
+    progressRef.current = next
+    setProgress(next)
+    if (user && isOnlineMode) saveCloudProgress(user.id, next)
+    setShowNoHearts(false)
+    setToast('❤️ Herzen aufgefüllt!')
+  }
+
+  const closeNoHearts = () => {
+    setShowNoHearts(false)
+    // Inside a lesson without hearts there's nothing left to do — go back home
+    if (location.pathname.startsWith('/lesson/') && progressRef.current.hearts <= 0) navigate('/')
+  }
+
+  const handleStartLesson = (lessonId: string) => requireAuth(() => {
+    const p = progressRef.current
+    // Repeating an already completed lesson costs no hearts, so it's always allowed
+    if (isPro || p.hearts > 0 || p.completedLessons.includes(lessonId)) {
+      navigate(`/lesson/${lessonId}`)
+    } else {
+      setShowNoHearts(true)
+    }
+  })
+
+  const handleLogout = () => {
+    // Wipe the previous user's progress from this device, so it can't be
+    // merged into the next account that logs in here.
+    clearLocalProgress()
+    setProgress(getDefaultProgress())
+    setSynced(false)
+    setShowNoHearts(false)
   }
 
   const handleTrainingXp = (xp: number) => {
@@ -268,15 +338,15 @@ function AppContent() {
       {/* Page content */}
       <Suspense fallback={pageFallback}>
         <Routes>
-          <Route path="/" element={<HomePage progress={progress} onStartLesson={id => requireAuth(() => navigate(`/lesson/${id}`))} />} />
+          <Route path="/" element={<HomePage progress={progress} onStartLesson={handleStartLesson} />} />
           <Route path="/notfall" element={<ComingSoonPage category="notfall" />} />
           <Route path="/szenarios" element={<ComingSoonPage category="szenarios" />} />
           <Route path="/spezielles" element={<ComingSoonPage category="spezielles" />} />
-          <Route path="/lesson/:lessonId" element={user ? <LessonPage progress={progress} onComplete={handleCompleteLesson} onExit={() => navigate('/')} /> : null} />
+          <Route path="/lesson/:lessonId" element={user ? <LessonPage progress={progress} isPro={isPro} onComplete={handleCompleteLesson} onHeartLost={handleHeartLost} onExit={() => navigate('/')} /> : null} />
           <Route path="/training" element={user ? <TrainingPage progress={progress} onXpEarned={handleTrainingXp} onExit={() => navigate('/')} /> : null} />
           <Route path="/leaderboard" element={<LeaderboardPage progress={progress} />} />
           <Route path="/shop" element={<ShopPage progress={progress} isPro={isPro} onShowAuth={() => setShowAuth(true)} onPurchase={handlePurchase} onEquip={handleEquip} />} />
-          <Route path="/profile" element={<ProfilePage progress={progress} isPro={isPro} onShowAuth={() => setShowAuth(true)} onLogout={() => setProgress(getDefaultProgress())} />} />
+          <Route path="/profile" element={<ProfilePage progress={progress} isPro={isPro} onShowAuth={() => setShowAuth(true)} onLogout={handleLogout} />} />
           <Route path="/blog" element={<BlogPage />} />
         </Routes>
       </Suspense>
@@ -306,6 +376,17 @@ function AppContent() {
           </button>
         </nav>
       )}
+
+      {showNoHearts && !isPro && (
+        <NoHeartsModal
+          secondsUntilNextHeart={heartCountdown}
+          coins={progress.coins}
+          onBuyRefill={handleBuyRefill}
+          onGoPro={() => { setShowNoHearts(false); navigate('/shop') }}
+          onClose={closeNoHearts}
+        />
+      )}
+      {toast && <div className="app-toast" role="status">{toast}</div>}
 
       {showAuth && (
         <AuthModal

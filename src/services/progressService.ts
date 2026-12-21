@@ -18,6 +18,8 @@ export type ProgressState = {
 }
 
 export const MAX_HEARTS = 5
+export const HEART_REFILL_PRICE = 50
+const HEART_REGEN_MS = 3_600_000
 const TOTAL_LESSONS = 30
 
 const STORAGE_KEY = 'salulearn_progress_v2'
@@ -57,6 +59,14 @@ export function loadLocalProgress(): ProgressState | null {
   }
 }
 
+export function clearLocalProgress() {
+  try {
+    localStorage.removeItem(STORAGE_KEY)
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function saveLocalProgress(p: ProgressState) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(p))
@@ -82,23 +92,21 @@ export function calculateStreak(
   return { streak: currentStreak, isNewDay: false }
 }
 
+// Hearts are no longer touched here: each wrong answer already calls loseHeart()
+// and is saved immediately, so abandoning a lesson can't restore lost hearts.
 export function completeLesson(
-  prev: ProgressState,
+  prevRaw: ProgressState,
   lessonId: string,
   xpReward: number,
-  heartsLost: number = 0,
   isPro: boolean = false
 ): ProgressState {
+  const prev = applyHeartRegen(prevRaw)
   if (prev.completedLessons.includes(lessonId)) return prev
 
   const completedLessons = [...prev.completedLessons, lessonId]
   const completion = completedLessons.length / TOTAL_LESSONS
   const gainedXp = isPro ? Math.floor(xpReward * 1.5) : xpReward
   const points = prev.points + gainedXp
-  const hearts = isPro ? prev.hearts : Math.max(0, Math.min(MAX_HEARTS, prev.hearts - heartsLost))
-  const lastHeartRegenAt = hearts < MAX_HEARTS && !prev.lastHeartRegenAt
-    ? new Date().toISOString()
-    : prev.lastHeartRegenAt
   const coins = prev.coins + Math.floor(gainedXp / 5)
 
   const today = getLocalToday()
@@ -109,8 +117,6 @@ export function completeLesson(
     completedLessons,
     completion,
     points,
-    hearts,
-    lastHeartRegenAt,
     coins,
     streak,
     lastActive: isNewDay ? today : prev.lastActive,
@@ -175,7 +181,8 @@ export function equipItem(
   return next
 }
 
-export function loseHeart(prev: ProgressState): ProgressState {
+export function loseHeart(prevRaw: ProgressState): ProgressState {
+  const prev = applyHeartRegen(prevRaw)
   const hearts = Math.max(0, prev.hearts - 1)
   const lastHeartRegenAt = hearts < MAX_HEARTS && !prev.lastHeartRegenAt
     ? new Date().toISOString()
@@ -185,17 +192,37 @@ export function loseHeart(prev: ProgressState): ProgressState {
   return next
 }
 
-export function applyHeartRegen(prev: ProgressState): ProgressState {
-  if (prev.hearts >= MAX_HEARTS || !prev.lastHeartRegenAt) return prev
+export function buyHeartRefill(prevRaw: ProgressState): ProgressState {
+  const prev = applyHeartRegen(prevRaw)
+  if (prev.hearts >= MAX_HEARTS || prev.coins < HEART_REFILL_PRICE) return prev
+  const next = { ...prev, hearts: MAX_HEARTS, lastHeartRegenAt: null, coins: prev.coins - HEART_REFILL_PRICE }
+  saveLocalProgress(next)
+  return next
+}
 
-  const elapsed = Date.now() - new Date(prev.lastHeartRegenAt).getTime()
-  const heartsToAdd = Math.floor(elapsed / 3_600_000)
-  if (heartsToAdd === 0) return prev
+export function applyHeartRegen(prev: ProgressState): ProgressState {
+  // Self-heal inconsistent states that would otherwise stop regen forever
+  if (prev.hearts >= MAX_HEARTS) {
+    if (!prev.lastHeartRegenAt) return prev
+    const next = { ...prev, lastHeartRegenAt: null }
+    saveLocalProgress(next)
+    return next
+  }
+  if (!prev.lastHeartRegenAt || Number.isNaN(new Date(prev.lastHeartRegenAt).getTime())) {
+    const next = { ...prev, lastHeartRegenAt: new Date().toISOString() }
+    saveLocalProgress(next)
+    return next
+  }
+
+  const start = new Date(prev.lastHeartRegenAt).getTime()
+  const elapsed = Date.now() - start
+  const heartsToAdd = Math.floor(elapsed / HEART_REGEN_MS)
+  if (heartsToAdd <= 0) return prev
 
   const hearts = Math.min(MAX_HEARTS, prev.hearts + heartsToAdd)
   const lastHeartRegenAt = hearts >= MAX_HEARTS
     ? null
-    : new Date(new Date(prev.lastHeartRegenAt).getTime() + heartsToAdd * 3_600_000).toISOString()
+    : new Date(start + heartsToAdd * HEART_REGEN_MS).toISOString()
 
   const next = { ...prev, hearts, lastHeartRegenAt }
   saveLocalProgress(next)
@@ -205,8 +232,8 @@ export function applyHeartRegen(prev: ProgressState): ProgressState {
 // Returns seconds until the next heart regenerates, or null if hearts are full
 export function secondsUntilNextHeart(prev: ProgressState): number | null {
   if (prev.hearts >= MAX_HEARTS || !prev.lastHeartRegenAt) return null
-  const elapsed = Date.now() - new Date(prev.lastHeartRegenAt).getTime()
-  return Math.max(0, 3600 - Math.floor((elapsed % 3_600_000) / 1000))
+  const elapsed = Math.max(0, Date.now() - new Date(prev.lastHeartRegenAt).getTime())
+  return Math.max(0, Math.ceil((HEART_REGEN_MS - (elapsed % HEART_REGEN_MS)) / 1000))
 }
 
 export function calculateLevel(points: number): number {
@@ -290,16 +317,12 @@ export async function syncProgress(userId: string, local: ProgressState): Promis
   const cloud = await loadCloudProgress(userId)
   if (!cloud) return local
 
-  // merge: take highest values
-  const mergedHearts = Math.max(local.hearts, cloud.hearts)
-  // For lastHeartRegenAt: take earliest non-null timestamp (more regen credit for the user)
-  const localT = local.lastHeartRegenAt
-  const cloudT = cloud.lastHeartRegenAt
-  const mergedLastHeartRegenAt = mergedHearts >= MAX_HEARTS
-    ? null
-    : localT && cloudT
-      ? (localT < cloudT ? localT : cloudT)
-      : localT ?? cloudT
+  // Hearts: take the side with FEWER hearts (and its timer). Taking the max would
+  // undo lost hearts, e.g. after logout reset local progress to 5 hearts.
+  // Regen is then recomputed from the timestamp, so no regen time is lost.
+  const heartSrc = local.hearts <= cloud.hearts ? local : cloud
+  const mergedHearts = heartSrc.hearts
+  const mergedLastHeartRegenAt = heartSrc.lastHeartRegenAt
 
   const merged: ProgressState = {
     completion: Math.max(local.completion, cloud.completion),
@@ -320,5 +343,5 @@ export async function syncProgress(userId: string, local: ProgressState): Promis
   }
   merged.completion = merged.completedLessons.length / TOTAL_LESSONS
 
-  return merged
+  return applyHeartRegen(merged)
 }

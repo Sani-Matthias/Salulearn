@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useCallback } from 'react'
 import type { LessonStep } from '../data/lessons'
 import { allLessons } from '../data/lessons'
 import type { ProgressState } from '../services/progressService'
+import CprTrainer from '../components/CprTrainer'
 
 type QuestionStep =
   | Extract<LessonStep, { type: 'multiple-choice' }>
@@ -47,7 +48,7 @@ function shuffled<T>(arr: T[]): T[] {
 export default function TrainingPage({ progress, onExit, onXpEarned }: Props) {
   const pool = buildPool(progress.completedLessons)
 
-  const [phase, setPhase] = useState<'lobby' | 'quiz' | 'results'>('lobby')
+  const [phase, setPhase] = useState<'hub' | 'cpr' | 'lobby' | 'quiz' | 'results'>('hub')
   const [sessionSize, setSessionSize] = useState(10)
   const [questions, setQuestions] = useState<TrainingQ[]>([])
   const [qIdx, setQIdx] = useState(0)
@@ -134,6 +135,55 @@ export default function TrainingPage({ progress, onExit, onXpEarned }: Props) {
     setOrderItems(arr)
   }
 
+  const backToHub = () => setPhase('hub')
+
+  // ── HUB ────────────────────────────────────────────────────
+  if (phase === 'hub') {
+    return (
+      <div className="lesson-page" style={{ background: '#fff' }}>
+        <div className="lesson-topbar">
+          <button className="lesson-exit-btn" onClick={onExit} aria-label="Schließen">✕</button>
+          <div style={{ flex: 1, textAlign: 'center', fontWeight: 800, fontSize: 18 }}>🎯 Trainingscenter</div>
+          <div style={{ width: 40 }} />
+        </div>
+
+        <div className="training-hub">
+          <button className="training-practice-btn" onClick={() => setPhase('lobby')}>
+            <span className="training-practice-icon">📚</span>
+            <span className="training-practice-text">
+              <span className="training-practice-title">Lektionen üben</span>
+              <span className="training-practice-sub">
+                {pool.length > 0 ? `${pool.length} Fragen aus deinen Lektionen` : 'Schließe zuerst eine Lektion ab'}
+              </span>
+            </span>
+            <span className="training-card-arrow">›</span>
+          </button>
+
+          <div className="training-section-header">
+            <span>Interaktives Lernen</span>
+            <div className="training-section-line" />
+          </div>
+
+          <button className="training-exercise-card" onClick={() => setPhase('cpr')}>
+            <span className="training-exercise-icon">🫀</span>
+            <span className="training-practice-text">
+              <span className="training-exercise-title">Herzdruckmassage</span>
+              <span className="training-practice-sub">Drück im richtigen Takt – 100 bis 120 pro Minute</span>
+            </span>
+            <span className="training-card-arrow">›</span>
+          </button>
+
+          <div className="training-coming-soon">Weitere interaktive Übungen folgen bald ✨</div>
+        </div>
+      </div>
+    )
+  }
+
+  // ── CPR TRAINER ────────────────────────────────────────────
+  if (phase === 'cpr') {
+    return <CprTrainer onXpEarned={onXpEarned} onExit={backToHub} />
+  }
+
   // ── LOBBY ──────────────────────────────────────────────────
   if (phase === 'lobby') {
     const availableSizes = [5, 10, 15].filter(n => n <= pool.length)
@@ -144,7 +194,7 @@ export default function TrainingPage({ progress, onExit, onXpEarned }: Props) {
     return (
       <div className="lesson-page" style={{ background: '#fff' }}>
         <div className="lesson-topbar">
-          <button className="lesson-exit-btn" onClick={onExit} aria-label="Schließen">✕</button>
+          <button className="lesson-exit-btn" onClick={backToHub} aria-label="Schließen">✕</button>
           <div style={{ flex: 1, textAlign: 'center', fontWeight: 800, fontSize: 18 }}>🎯 Trainingscenter</div>
           <div style={{ width: 40 }} />
         </div>
@@ -286,7 +336,7 @@ export default function TrainingPage({ progress, onExit, onXpEarned }: Props) {
               onClick={() => startSession(questions.length)}>
               Nochmal trainieren 🔄
             </button>
-            <button className="main-btn blue" style={{ width: '100%' }} onClick={onExit}>
+            <button className="main-btn blue" style={{ width: '100%' }} onClick={backToHub}>
               Beenden
             </button>
           </div>
@@ -303,7 +353,7 @@ export default function TrainingPage({ progress, onExit, onXpEarned }: Props) {
   return (
     <div className="lesson-page">
       <div className="lesson-topbar">
-        <button className="lesson-exit-btn" onClick={onExit} aria-label="Schließen">✕</button>
+        <button className="lesson-exit-btn" onClick={backToHub} aria-label="Schließen">✕</button>
         <div className="lesson-progress-track">
           <div className="lesson-progress-fill" style={{ width: `${progressPct}%` }} />
         </div>

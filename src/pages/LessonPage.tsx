@@ -5,7 +5,9 @@ import { MAX_HEARTS } from '../services/progressService'
 
 type Props = {
   progress: ProgressState
-  onComplete: (lessonId: string, xpReward: number, heartsLost: number) => void
+  isPro: boolean
+  onComplete: (lessonId: string, xpReward: number) => void
+  onHeartLost: () => void
   onExit: () => void
 }
 
@@ -49,7 +51,7 @@ function Confetti() {
   )
 }
 
-export default function LessonPage({ progress, onComplete, onExit }: Props) {
+export default function LessonPage({ progress, isPro, onComplete, onHeartLost, onExit }: Props) {
   // Extract lessonId from URL
   const lessonId = window.location.pathname.split('/lesson/')[1] ?? ''
   const lesson = getLessonById(lessonId)
@@ -60,8 +62,7 @@ export default function LessonPage({ progress, onComplete, onExit }: Props) {
   const [showFeedback, setShowFeedback] = useState(false)
   const [isCorrect, setIsCorrect] = useState(false)
   const [orderItems, setOrderItems] = useState<number[]>([])
-  const [hearts, setHearts] = useState(progress.hearts)
-  const [heartsLost, setHeartsLost] = useState(0)
+  const hearts = progress.hearts
   const [showComplete, setShowComplete] = useState(false)
   const [alreadyCompleted] = useState(() => progress.completedLessons.includes(lessonId))
   const dragRef = useRef<number | null>(null)
@@ -102,10 +103,7 @@ export default function LessonPage({ progress, onComplete, onExit }: Props) {
     setSelected(idx)
     const correct = idx === step.correctIndex
     setIsCorrect(correct)
-    if (!correct && !alreadyCompleted) {
-      setHearts(h => Math.max(0, h - 1))
-      setHeartsLost(hl => hl + 1)
-    }
+    if (!correct && !alreadyCompleted) onHeartLost()
     setShowFeedback(true)
   }
 
@@ -114,10 +112,7 @@ export default function LessonPage({ progress, onComplete, onExit }: Props) {
     setTfAnswer(answer)
     const correct = answer === step.correct
     setIsCorrect(correct)
-    if (!correct && !alreadyCompleted) {
-      setHearts(h => Math.max(0, h - 1))
-      setHeartsLost(hl => hl + 1)
-    }
+    if (!correct && !alreadyCompleted) onHeartLost()
     setShowFeedback(true)
   }
 
@@ -125,10 +120,7 @@ export default function LessonPage({ progress, onComplete, onExit }: Props) {
     if (!step || step.type !== 'ordering') return
     const correct = orderItems.every((item, idx) => item === step.correctOrder[idx])
     setIsCorrect(correct)
-    if (!correct && !alreadyCompleted) {
-      setHearts(h => Math.max(0, h - 1))
-      setHeartsLost(hl => hl + 1)
-    }
+    if (!correct && !alreadyCompleted) onHeartLost()
     setShowFeedback(true)
   }
 
@@ -142,7 +134,7 @@ export default function LessonPage({ progress, onComplete, onExit }: Props) {
 
   const handleFinish = () => {
     if (!lesson) return
-    onComplete(lesson.id, lesson.xpReward, heartsLost)
+    onComplete(lesson.id, lesson.xpReward)
     onExit()
   }
 
@@ -178,7 +170,7 @@ export default function LessonPage({ progress, onComplete, onExit }: Props) {
             </div>
             <div className="complete-stat">
               <div className="complete-stat-icon">❤️</div>
-              <div className="complete-stat-val">{hearts}</div>
+              <div className="complete-stat-val">{isPro ? '∞' : hearts}</div>
               <div className="complete-stat-lbl">Herzen übrig</div>
             </div>
             <div className="complete-stat">
@@ -204,7 +196,9 @@ export default function LessonPage({ progress, onComplete, onExit }: Props) {
           <div className="lesson-progress-fill" style={{ width: `${progressPct}%` }} />
         </div>
         <div className="hearts-row">
-          {Array.from({ length: MAX_HEARTS }).map((_, i) => (
+          {isPro ? (
+            <span className="heart-icon">❤️ ∞</span>
+          ) : Array.from({ length: MAX_HEARTS }).map((_, i) => (
             <span key={i} className={`heart-icon${i >= hearts ? ' empty' : ''}`}>❤️</span>
           ))}
         </div>

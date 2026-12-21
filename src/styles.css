@@ -1984,3 +1984,202 @@ button { font-family: inherit; }
 .shop-card-btn.equipped { background: var(--success); }
 .shop-card-btn:disabled { background: var(--surface-dark); color: var(--text-muted); cursor: not-allowed; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+
+/* ========== NO HEARTS MODAL ========== */
+.no-hearts-timer {
+  background: #FFF0F0;
+  border-radius: 20px;
+  padding: 16px;
+  text-align: center;
+  margin-bottom: 20px;
+}
+.no-hearts-timer-label { font-size: 13px; font-weight: 800; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.no-hearts-timer-value { font-size: 40px; font-weight: 900; color: var(--primary); font-variant-numeric: tabular-nums; }
+.no-hearts-balance { text-align: center; font-size: 13px; font-weight: 600; color: var(--text-muted); margin-top: -4px; }
+
+.app-toast {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 300;
+  background: var(--text);
+  color: #fff;
+  border-radius: 16px;
+  padding: 12px 20px;
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+  max-width: calc(100% - 48px);
+  text-align: center;
+  animation: slide-up 0.3s ease;
+}
+
+/* ========== TRAINING HUB ========== */
+.training-hub {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px 20px;
+  overflow-y: auto;
+}
+.training-practice-btn,
+.training-exercise-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 18px 16px;
+  border-radius: 20px;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.1s, box-shadow 0.1s;
+}
+.training-practice-btn {
+  border: none;
+  background: var(--primary);
+  color: #fff;
+  box-shadow: 0 5px 0 var(--primary-dark);
+}
+.training-practice-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--primary-dark); }
+.training-exercise-card {
+  border: 2px solid var(--border);
+  background: var(--white);
+  color: var(--text);
+  box-shadow: 0 4px 0 var(--border);
+}
+.training-exercise-card:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--border); }
+.training-practice-icon { font-size: 34px; }
+.training-exercise-icon {
+  font-size: 30px;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: #FFF0F0;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.training-practice-text { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.training-practice-title { font-size: 19px; font-weight: 900; }
+.training-exercise-title { font-size: 17px; font-weight: 900; }
+.training-practice-sub { font-size: 13px; font-weight: 600; opacity: 0.8; }
+.training-card-arrow { font-size: 26px; font-weight: 900; opacity: 0.6; }
+.training-section-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+.training-section-line { flex: 1; height: 2px; background: var(--border); border-radius: 1px; }
+.training-coming-soon { text-align: center; font-size: 14px; font-weight: 600; color: var(--text-muted); margin-top: 8px; }
+
+/* ========== CPR TRAINER ========== */
+.cpr-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px 20px max(24px, env(safe-area-inset-bottom, 16px));
+}
+.cpr-info-list {
+  background: var(--surface);
+  border-radius: 18px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.cpr-toggle { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 700; cursor: pointer; }
+.cpr-toggle input { width: 20px; height: 20px; accent-color: var(--primary); }
+.cpr-status { display: flex; justify-content: space-between; font-size: 16px; font-weight: 700; color: var(--text-muted); }
+.cpr-status strong { color: var(--text); font-size: 22px; }
+.cpr-gauge {
+  position: relative;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--surface-dark);
+  margin: 4px 0 18px;
+}
+.cpr-gauge-zone { position: absolute; top: 0; bottom: 0; background: var(--success); border-radius: 7px; opacity: 0.8; }
+.cpr-gauge-needle {
+  position: absolute;
+  top: -5px;
+  width: 6px;
+  height: 24px;
+  margin-left: -3px;
+  border-radius: 3px;
+  background: var(--text);
+  transition: left 0.2s ease;
+}
+.cpr-gauge-lbl {
+  position: absolute;
+  top: 18px;
+  transform: translateX(-50%);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.cpr-bpm { text-align: center; }
+.cpr-bpm-value { font-size: 56px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+.cpr-bpm-unit { font-size: 13px; font-weight: 700; color: var(--text-muted); }
+.cpr-feedback { font-size: 20px; font-weight: 900; margin-top: 8px; min-height: 28px; }
+.cpr-pad-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 240px;
+  display: grid;
+  place-items: center;
+}
+.cpr-pad {
+  width: min(62vw, 240px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: none;
+  background: radial-gradient(circle at 35% 30%, var(--primary-light), var(--primary));
+  box-shadow: 0 10px 0 var(--primary-dark);
+  font-size: 72px;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.08s, box-shadow 0.08s;
+  position: relative;
+  z-index: 1;
+}
+.cpr-pad.pressed { transform: translateY(8px) scale(0.94); box-shadow: 0 2px 0 var(--primary-dark); }
+.cpr-pad:disabled { cursor: default; opacity: 0.35; }
+.cpr-pulse {
+  position: absolute;
+  width: min(62vw, 240px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 4px solid var(--primary);
+  animation: cpr-pulse 0.5s ease-out forwards;
+  pointer-events: none;
+}
+@keyframes cpr-pulse {
+  from { transform: scale(1); opacity: 0.7; }
+  to   { transform: scale(1.35); opacity: 0; }
+}
+.cpr-overlay-num,
+.cpr-overlay-text {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  text-align: center;
+  font-weight: 900;
+  color: var(--text);
+}
+.cpr-overlay-num { font-size: 96px; }
+.cpr-overlay-text { font-size: 24px; background: rgba(255,255,255,0.9); border-radius: 20px; padding: 16px 24px; }

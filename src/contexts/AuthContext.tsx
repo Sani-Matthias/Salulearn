@@ -104,25 +104,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return
     }
 
-    // Listen for auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+    // Listen for auth changes.
+    // IMPORTANT: this callback must stay synchronous. supabase-js holds an auth lock
+    // while it runs, and awaiting other Supabase calls in here (like fetchProfile)
+    // can deadlock — that's what made signOut() hang "sometimes". The profile is
+    // loaded in a separate task via setTimeout instead.
+    let latestUserId: string | null = null
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      const nextUser = session?.user ?? null
+      latestUserId = nextUser?.id ?? null
       setSession(session)
-      setUser(session?.user ?? null)
-      setLoading(true)
+      setUser(nextUser)
 
-
-      if (session?.user) {
-        let userProfile = await fetchProfile(session.user.id)
-        if (!userProfile && event === 'SIGNED_IN') {
-          userProfile = await createProfile(session.user)
-        }
-        setProfile(userProfile)
-        loginOneSignalUser(session.user.id)
-      } else {
+      if (!nextUser) {
         setProfile(null)
-        logoutOneSignalUser()
+        logoutOneSignalUser().catch(() => {})
+        setLoading(false)
+        return
       }
-      setLoading(false)
+
+      // Token refreshes don't change the user — no need to refetch the profile
+      if (event === 'TOKEN_REFRESHED') return
+
+      setLoading(true)
+      setTimeout(async () => {
+        let userProfile = await fetchProfile(nextUser.id)
+        if (!userProfile && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) {
+          userProfile = await createProfile(nextUser)
+        }
+        // Ignore stale results if the user logged out/switched in the meantime
+        if (latestUserId !== nextUser.id) return
+        setProfile(userProfile)
+        loginOneSignalUser(nextUser.id)
+        setLoading(false)
+      }, 0)
     })
 
     return () => subscription.unsubscribe()
@@ -201,15 +216,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = async () => {
     if (!supabase) return
     try {
-      await supabase.auth.signOut()
+      // scope 'local' ends the session on this device without depending on a
+      // network round-trip, so logout also works offline or with an expired token.
+      const { error } = await supabase.auth.signOut({ scope: 'local' })
+      if (error) console.error('signOut failed:', error)
     } catch (err) {
       console.error('signOut failed:', err)
     } finally {
-      // Always clear local state, even if the server-side revoke call failed —
+      // Always clear local state, even if the call above failed —
       // the user clicked logout and expects the UI to reflect that regardless.
       setUser(null)
       setProfile(null)
       setSession(null)
+      logoutOneSignalUser().catch(() => {})
     }
   }
 
