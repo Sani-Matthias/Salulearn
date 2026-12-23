@@ -1,6 +1,8 @@
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react'
 import { supabase, isSupabaseConfigured, type Profile, type ExperienceLevel, type LearningPath } from '../lib/supabase'
 import { initOneSignal, loginOneSignalUser, logoutOneSignalUser } from '../lib/onesignal'
+import { getAttribution, attributionLabel, type Attribution } from '../lib/attribution'
+import { track } from '@vercel/analytics'
 import type { User, Session } from '@supabase/supabase-js'
 
 type AuthContextType = {
@@ -91,6 +93,51 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return data as Profile
   }, [])
 
+  // Attribution (UTM / QR ref): written once to NEW profiles, no matter whether the profile
+  // was created by the DB trigger (handle_new_user) or by createProfile above. Prefers what was
+  // stored at signup in user_metadata (works if the confirmation mail is opened on another
+  // device), else this device. Best effort: if the utm_* columns don't exist yet, nothing breaks.
+  const applyAttributionIfNew = useCallback(async (user: User, profile: Profile): Promise<Profile> => {
+    if (!supabase) return profile
+    if (profile.utm_source || profile.ref_code) return profile
+    const ageMs = Date.now() - new Date(profile.created_at).getTime()
+    if (!(ageMs >= 0 && ageMs < 24 * 3600 * 1000)) return profile // only brand-new accounts
+
+    const doneKey = `salulearn_signup_tracked_${user.id}`
+    const attribution = (user.user_metadata?.attribution as Attribution | null | undefined) ?? getAttribution()
+
+    if (attribution) {
+      const { data, error } = await supabase
+        .from('profiles')
+        .update({
+          utm_source: attribution.utm_source,
+          utm_medium: attribution.utm_medium,
+          utm_campaign: attribution.utm_campaign,
+          ref_code: attribution.ref_code,
+          landing_page: attribution.landing_page,
+        })
+        .eq('id', user.id)
+        .select()
+        .single()
+      if (error) console.warn('Saving attribution failed:', error.message)
+      else if (data) profile = data as Profile
+    }
+
+    try {
+      if (!localStorage.getItem(doneKey)) {
+        localStorage.setItem(doneKey, '1')
+        track('signup', {
+          source: attributionLabel(attribution),
+          campaign: attribution?.utm_campaign ?? null,
+          method: user.app_metadata?.provider ?? 'email',
+        })
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return profile
+  }, [])
+
   // Load the OneSignal Web SDK once, regardless of auth state (needed before we can
   // link/unlink the External ID below or request push permission later on).
   useEffect(() => {
@@ -132,6 +179,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!userProfile && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) {
           userProfile = await createProfile(nextUser)
         }
+        if (userProfile) userProfile = await applyAttributionIfNew(nextUser, userProfile)
         // Ignore stale results if the user logged out/switched in the meantime
         if (latestUserId !== nextUser.id) return
         setProfile(userProfile)
@@ -141,7 +189,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })
 
     return () => subscription.unsubscribe()
-  }, [fetchProfile, createProfile])
+  }, [fetchProfile, createProfile, applyAttributionIfNew])
 
   // Sign up with email and password
   const signUp = async (
@@ -165,6 +213,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           experience_level: experienceLevel,
           learning_path: learningPath,
           signup_source: signupSource || null,
+          attribution: getAttribution(),
         },
       },
     })
