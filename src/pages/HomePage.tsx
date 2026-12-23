@@ -5,10 +5,11 @@ import LegalFooter from '../components/LegalFooter'
 
 type Props = {
   progress: ProgressState
+  isGuest: boolean
   onStartLesson: (lessonId: string) => void
 }
 
-export default function HomePage({ progress, onStartLesson }: Props) {
+export default function HomePage({ progress, isGuest, onStartLesson }: Props) {
   const [lockedPop, setLockedPop] = useState<string | null>(null)
   const [modules, setModules] = useState<Module[]>([])
 
@@ -54,8 +55,31 @@ export default function HomePage({ progress, onStartLesson }: Props) {
 
   let globalLessonIdx = 0
 
+  const firstLessonId = allLessons[0]?.id
+  const showGuestHero = isGuest && progress.completedLessons.length === 0 && !!firstLessonId
+
   return (
     <div className="path-page">
+      {showGuestHero && (
+        <section className="guest-hero" aria-labelledby="guest-hero-title">
+          <h1 id="guest-hero-title" className="guest-hero-title">Erste Hilfe lernen – in 5 Minuten am Tag.</h1>
+          <p className="guest-hero-text">
+            Kurze, spielerische Lektionen zu Notruf, Herzdruckmassage &amp; Co. – damit du im Ernstfall weißt, was zu tun ist.
+          </p>
+          <button className="main-btn red guest-hero-btn" onClick={() => onStartLesson(firstLessonId)}>
+            Jetzt kostenlos starten
+          </button>
+          <div className="guest-hero-note">Erste Lektion ohne Anmeldung ausprobieren</div>
+          {/* Social proof: replace with real numbers/quotes once available, e.g.
+              "⭐ 4,8 von 5 · über 1.000 Lernende" or a short quote from a Fahrschule. */}
+          <ul className="guest-hero-facts">
+            <li>✅ Nach den ERC-Leitlinien 2025</li>
+            <li>🇦🇹 Entwickelt in Österreich</li>
+            <li>🚗 Ideal zur Führerschein-Vorbereitung</li>
+          </ul>
+        </section>
+      )}
+
       {modules.map((mod, modIdx) => {
         const modLessons = mod.lessons
         const completedInMod = modLessons.filter(l => completedSet.has(l.id)).length

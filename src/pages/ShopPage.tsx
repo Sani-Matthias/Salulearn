@@ -21,7 +21,7 @@ export default function ShopPage({ progress, isPro, onShowAuth, onPurchase, onEq
   const [checkoutLoading, setCheckoutLoading] = useState(false)
   const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null)
   const [searchParams, setSearchParams] = useSearchParams()
-  const [showProSheet, setShowProSheet] = useState(() => searchParams.get('pro') === '1')
+  const [showProSheet, setShowProSheet] = useState(false)
   const cheapestMonthly = (() => {
     const yearly = PRO_PLANS.find(p => p.id === 'yearly')
     return yearly ? (parseFloat(yearly.priceLabel.replace(',', '.')) / 12).toFixed(2).replace('.', ',') : null
@@ -49,6 +49,14 @@ export default function ShopPage({ progress, isPro, onShowAuth, onPurchase, onEq
     if (status === 'cancelled') showToast('Zahlung abgebrochen – es wurde nichts verrechnet.', false)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // /shop?pro=1 (e.g. from the "no hearts" sheet) opens the plan picker directly
+  useEffect(() => {
+    if (searchParams.get('pro') !== '1' || isPro) return
+    if (user) setShowProSheet(true)
+    else onShowAuth()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user])
 
   const openProSheet = () => {
     if (!user) {

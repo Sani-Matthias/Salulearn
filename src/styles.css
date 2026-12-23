@@ -2245,3 +2245,36 @@ button { font-family: inherit; }
 .pro-consent a { color: var(--info-dark); font-weight: 800; }
 .pro-fineprint { text-align: center; font-size: 12px; font-weight: 600; color: var(--text-muted); }
 .menu-subtext { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); margin-top: 2px; }
+
+/* ========== GUEST HERO (landing for new visitors) ========== */
+.guest-hero {
+  margin: 8px 16px 20px;
+  padding: 24px 20px;
+  border-radius: 24px;
+  background: linear-gradient(135deg, #FF5A5A, var(--primary-dark));
+  color: #fff;
+  text-align: center;
+  box-shadow: 0 6px 0 var(--primary-shadow);
+}
+.guest-hero-title { font-size: 26px; font-weight: 900; line-height: 1.2; margin-bottom: 10px; }
+.guest-hero-text { font-size: 15px; font-weight: 600; line-height: 1.5; opacity: 0.95; margin-bottom: 18px; }
+.guest-hero-btn.main-btn.red {
+  width: 100%;
+  background: #fff;
+  color: var(--primary-dark);
+  box-shadow: 0 5px 0 rgba(0,0,0,0.18);
+  font-size: 16px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.guest-hero-note { font-size: 12px; font-weight: 700; opacity: 0.85; margin-top: 10px; }
+.guest-hero-facts {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 16px;
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0.95;
+}
