@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Module } from '../data/lessons'
 import type { ProgressState } from '../services/progressService'
+import LegalFooter from '../components/LegalFooter'
 
 type Props = {
   progress: ProgressState
@@ -141,6 +142,8 @@ export default function HomePage({ progress, onStartLesson }: Props) {
           </div>
         </div>
       )}
+
+      <LegalFooter />
 
       {/* Bottom spacer for nav */}
       <div style={{ height: 20 }} />

@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import type { ExperienceLevel } from '../lib/supabase'
@@ -127,6 +128,10 @@ export default function OnboardingModal({ mode, onClose, onDone }: Props) {
               <div className="form-field">
                 <label className="form-label">Passwort</label>
                 <input className="form-input" type="password" placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)} required minLength={6} />
+              </div>
+              <div className="legal-consent">
+                Mit der Registrierung akzeptierst du die <Link to="/agb" target="_blank">AGB</Link> und
+                die <Link to="/datenschutz" target="_blank">Datenschutzerklärung</Link>.
               </div>
               <div className="modal-actions">
                 <button type="submit" className="main-btn red">Weiter</button>

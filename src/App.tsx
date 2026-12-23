@@ -43,6 +43,11 @@ const LeaderboardPage = lazy(() => import('./pages/LeaderboardPage'))
 const ShopPage = lazy(() => import('./pages/ShopPage'))
 const BlogPage = lazy(() => import('./pages/BlogPage'))
 const ComingSoonPage = lazy(() => import('./pages/ComingSoonPage'))
+const ImpressumPage = lazy(() => import('./pages/LegalPage').then(m => ({ default: m.ImpressumPage })))
+const DatenschutzPage = lazy(() => import('./pages/LegalPage').then(m => ({ default: m.DatenschutzPage })))
+const AgbPage = lazy(() => import('./pages/LegalPage').then(m => ({ default: m.AgbPage })))
+
+const FULLSCREEN_PREFIXES = ['/lesson/', '/training', '/blog', '/impressum', '/datenschutz', '/agb']
 
 const getLocalToday = () => {
   const d = new Date()
@@ -67,7 +72,7 @@ function AppContent() {
   const navigate = useNavigate()
   const { isInstallable, promptInstall } = useInstallPrompt()
 
-  const isLessonPage = location.pathname.startsWith('/lesson/') || location.pathname.startsWith('/training') || location.pathname.startsWith('/blog')
+  const isLessonPage = FULLSCREEN_PREFIXES.some(p => location.pathname.startsWith(p))
 
   const activeTab: Tab =
     location.pathname.startsWith('/leaderboard') ? 'leaderboard' :
@@ -348,6 +353,9 @@ function AppContent() {
           <Route path="/shop" element={<ShopPage progress={progress} isPro={isPro} onShowAuth={() => setShowAuth(true)} onPurchase={handlePurchase} onEquip={handleEquip} />} />
           <Route path="/profile" element={<ProfilePage progress={progress} isPro={isPro} onShowAuth={() => setShowAuth(true)} onLogout={handleLogout} />} />
           <Route path="/blog" element={<BlogPage />} />
+          <Route path="/impressum" element={<ImpressumPage />} />
+          <Route path="/datenschutz" element={<DatenschutzPage />} />
+          <Route path="/agb" element={<AgbPage />} />
         </Routes>
       </Suspense>
 

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 
 type Mode = 'login' | 'reset'
@@ -82,6 +83,10 @@ export default function AuthModal({ onClose, onRegister }: { onClose: () => void
             </div>
             <div className="modal-switch" style={{ marginTop: 6 }}>
               <button className="modal-switch-btn" onClick={() => { setMode('reset'); reset() }}>Passwort vergessen?</button>
+            </div>
+            <div className="legal-consent" style={{ marginTop: 14, textAlign: 'center' }}>
+              Mit der Anmeldung akzeptierst du die <Link to="/agb" target="_blank">AGB</Link> und
+              die <Link to="/datenschutz" target="_blank">Datenschutzerklärung</Link>.
             </div>
           </>
         )}

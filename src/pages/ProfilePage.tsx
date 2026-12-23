@@ -295,6 +295,25 @@ export default function ProfilePage({ progress, isPro, onShowAuth, onLogout }: P
             Erstelle ein Konto um deinen Fortschritt zu speichern!
           </div>
         )}
+
+        <div className="section-hdr">Rechtliches</div>
+        <div className="menu-list">
+          <button className="menu-item" onClick={() => navigate('/impressum')}>
+            <span className="menu-icon">🏢</span>
+            <span className="menu-text">Impressum</span>
+            <span className="menu-arrow">›</span>
+          </button>
+          <button className="menu-item" onClick={() => navigate('/datenschutz')}>
+            <span className="menu-icon">🔒</span>
+            <span className="menu-text">Datenschutz</span>
+            <span className="menu-arrow">›</span>
+          </button>
+          <button className="menu-item" onClick={() => navigate('/agb')}>
+            <span className="menu-icon">📄</span>
+            <span className="menu-text">AGB</span>
+            <span className="menu-arrow">›</span>
+          </button>
+        </div>
       </div>
     </div>
   )
