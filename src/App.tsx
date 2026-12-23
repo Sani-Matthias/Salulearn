@@ -43,6 +43,15 @@ const LeaderboardPage = lazy(() => import('./pages/LeaderboardPage'))
 const ShopPage = lazy(() => import('./pages/ShopPage'))
 const BlogPage = lazy(() => import('./pages/BlogPage'))
 const ComingSoonPage = lazy(() => import('./pages/ComingSoonPage'))
+const ImpressumPage = lazy(() => import('./pages/LegalPage').then(m => ({ default: m.ImpressumPage })))
+const DatenschutzPage = lazy(() => import('./pages/LegalPage').then(m => ({ default: m.DatenschutzPage })))
+const AgbPage = lazy(() => import('./pages/LegalPage').then(m => ({ default: m.AgbPage })))
+
+// Cold visitors (ads, QR flyers) may try the first lesson without an account; their local
+// progress is merged into the account after signup (syncProgress).
+const GUEST_LESSON_ID = 'l1'
+
+const FULLSCREEN_PREFIXES = ['/lesson/', '/training', '/blog', '/impressum', '/datenschutz', '/agb']
 
 const getLocalToday = () => {
   const d = new Date()
@@ -67,7 +76,7 @@ function AppContent() {
   const navigate = useNavigate()
   const { isInstallable, promptInstall } = useInstallPrompt()
 
-  const isLessonPage = location.pathname.startsWith('/lesson/') || location.pathname.startsWith('/training') || location.pathname.startsWith('/blog')
+  const isLessonPage = FULLSCREEN_PREFIXES.some(p => location.pathname.startsWith(p))
 
   const activeTab: Tab =
     location.pathname.startsWith('/leaderboard') ? 'leaderboard' :
@@ -161,7 +170,8 @@ function AppContent() {
   // navigation (deep links, back button) back home and open the account flow
   useEffect(() => {
     if (authLoading) return
-    const needsAuth = location.pathname.startsWith('/lesson/') || location.pathname.startsWith('/training')
+    const isGuestLesson = location.pathname === `/lesson/${GUEST_LESSON_ID}`
+    const needsAuth = (location.pathname.startsWith('/lesson/') && !isGuestLesson) || location.pathname.startsWith('/training')
     if (needsAuth && !user) {
       navigate('/', { replace: true })
       setOnboarding('register')
@@ -174,6 +184,8 @@ function AppContent() {
   }
 
   const handleCompleteLesson = (lessonId: string, xpReward: number) => {
+    // Guest finished the trial lesson → ask them to create an account to keep the progress
+    if (!user) setTimeout(() => setOnboarding('register'), 400)
     setProgress(prev => {
       const next = completeLesson(prev, lessonId, xpReward, isPro)
       if (user && isOnlineMode) {
@@ -215,15 +227,19 @@ function AppContent() {
     if (location.pathname.startsWith('/lesson/') && progressRef.current.hearts <= 0) navigate('/')
   }
 
-  const handleStartLesson = (lessonId: string) => requireAuth(() => {
-    const p = progressRef.current
-    // Repeating an already completed lesson costs no hearts, so it's always allowed
-    if (isPro || p.hearts > 0 || p.completedLessons.includes(lessonId)) {
-      navigate(`/lesson/${lessonId}`)
-    } else {
-      setShowNoHearts(true)
+  const handleStartLesson = (lessonId: string) => {
+    const start = () => {
+      const p = progressRef.current
+      // Repeating an already completed lesson costs no hearts, so it's always allowed
+      if (isPro || p.hearts > 0 || p.completedLessons.includes(lessonId)) {
+        navigate(`/lesson/${lessonId}`)
+      } else {
+        setShowNoHearts(true)
+      }
     }
-  })
+    if (!user && lessonId === GUEST_LESSON_ID) start()
+    else requireAuth(start)
+  }
 
   const handleLogout = () => {
     // Wipe the previous user's progress from this device, so it can't be
@@ -338,16 +354,19 @@ function AppContent() {
       {/* Page content */}
       <Suspense fallback={pageFallback}>
         <Routes>
-          <Route path="/" element={<HomePage progress={progress} onStartLesson={handleStartLesson} />} />
+          <Route path="/" element={<HomePage progress={progress} isGuest={!user && !authLoading} onStartLesson={handleStartLesson} />} />
           <Route path="/notfall" element={<ComingSoonPage category="notfall" />} />
           <Route path="/szenarios" element={<ComingSoonPage category="szenarios" />} />
           <Route path="/spezielles" element={<ComingSoonPage category="spezielles" />} />
-          <Route path="/lesson/:lessonId" element={user ? <LessonPage progress={progress} isPro={isPro} onComplete={handleCompleteLesson} onHeartLost={handleHeartLost} onExit={() => navigate('/')} /> : null} />
+          <Route path="/lesson/:lessonId" element={user || location.pathname === `/lesson/${GUEST_LESSON_ID}` ? <LessonPage progress={progress} isPro={isPro} onComplete={handleCompleteLesson} onHeartLost={handleHeartLost} onExit={() => navigate('/')} /> : null} />
           <Route path="/training" element={user ? <TrainingPage progress={progress} onXpEarned={handleTrainingXp} onExit={() => navigate('/')} /> : null} />
           <Route path="/leaderboard" element={<LeaderboardPage progress={progress} />} />
           <Route path="/shop" element={<ShopPage progress={progress} isPro={isPro} onShowAuth={() => setShowAuth(true)} onPurchase={handlePurchase} onEquip={handleEquip} />} />
           <Route path="/profile" element={<ProfilePage progress={progress} isPro={isPro} onShowAuth={() => setShowAuth(true)} onLogout={handleLogout} />} />
           <Route path="/blog" element={<BlogPage />} />
+          <Route path="/impressum" element={<ImpressumPage />} />
+          <Route path="/datenschutz" element={<DatenschutzPage />} />
+          <Route path="/agb" element={<AgbPage />} />
         </Routes>
       </Suspense>
 
@@ -382,7 +401,7 @@ function AppContent() {
           secondsUntilNextHeart={heartCountdown}
           coins={progress.coins}
           onBuyRefill={handleBuyRefill}
-          onGoPro={() => { setShowNoHearts(false); navigate('/shop') }}
+          onGoPro={() => { setShowNoHearts(false); navigate('/shop?pro=1') }}
           onClose={closeNoHearts}
         />
       )}

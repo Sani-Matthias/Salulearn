@@ -1,5 +1,8 @@
 User-agent: *
 Allow: /
+Allow: /impressum
+Allow: /datenschutz
+Allow: /agb
 Disallow: /api/
 Disallow: /lesson/
 Disallow: /training

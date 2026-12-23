@@ -7,7 +7,8 @@
 -- Written ONLY by the Stripe webhook (server-side, service_role key), never
 -- by the client. Existing RLS policies on `profiles` already restrict
 -- updates to `auth.uid() = id`, and the client's updateProfile() never
--- includes these fields, so a user cannot grant themselves Pro.
+-- includes these fields. NOTE: RLS alone does NOT stop a user from setting
+-- these columns via the API, see protect_pro_columns.sql for the actual protection.
 ALTER TABLE profiles
   ADD COLUMN IF NOT EXISTS is_pro BOOLEAN DEFAULT false,
   ADD COLUMN IF NOT EXISTS pro_expires_at TIMESTAMPTZ,

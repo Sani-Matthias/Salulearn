@@ -1,4 +1,5 @@
 import { useState, useRef } from 'react'
+import { openBillingPortal, deleteAccount } from '../lib/stripe'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { ACHIEVEMENTS } from '../lib/supabase'
@@ -22,6 +23,13 @@ export default function ProfilePage({ progress, isPro, onShowAuth, onLogout }: P
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null)
+  const [portalLoading, setPortalLoading] = useState(false)
+  const [showDelete, setShowDelete] = useState(false)
+  const [deleteText, setDeleteText] = useState('')
+  const [deleting, setDeleting] = useState(false)
+  const proUntil = profile?.pro_expires_at
+    ? new Date(profile.pro_expires_at).toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit', year: 'numeric' })
+    : null
   const fileRef = useRef<HTMLInputElement>(null)
 
   const showToast = (msg: string, ok: boolean) => {
@@ -103,6 +111,28 @@ export default function ProfilePage({ progress, isPro, onShowAuth, onLogout }: P
     } finally {
       setUploading(false)
     }
+  }
+
+  const handleManageSubscription = async () => {
+    setPortalLoading(true)
+    const { error } = await openBillingPortal()
+    setPortalLoading(false)
+    if (error) showToast(error, false)
+  }
+
+  const handleDeleteAccount = async () => {
+    if (deleteText.trim().toUpperCase() !== 'LÖSCHEN') return
+    setDeleting(true)
+    const { error } = await deleteAccount()
+    if (error) {
+      setDeleting(false)
+      showToast(error, false)
+      return
+    }
+    setShowDelete(false)
+    await signOut()
+    onLogout()
+    navigate('/')
   }
 
   const handleLogout = async () => {
@@ -276,14 +306,30 @@ export default function ProfilePage({ progress, isPro, onShowAuth, onLogout }: P
                 <span className="menu-text">Name ändern</span>
                 <span className="menu-arrow">›</span>
               </button>
-              <button className="menu-item" onClick={() => navigate('/shop')}>
-                <span className="menu-icon">⭐</span>
-                <span className="menu-text">{isPro ? 'Pro verwalten' : 'SaluLearn Pro'}</span>
-                <span className="menu-arrow">›</span>
-              </button>
+              {isPro || profile?.stripe_customer_id ? (
+                <button className="menu-item" onClick={handleManageSubscription} disabled={portalLoading}>
+                  <span className="menu-icon">⭐</span>
+                  <span className="menu-text">
+                    {portalLoading ? 'Wird geöffnet…' : 'Abo verwalten / kündigen'}
+                    {isPro && proUntil && <span className="menu-subtext">Pro aktiv bis {proUntil}</span>}
+                  </span>
+                  <span className="menu-arrow">›</span>
+                </button>
+              ) : (
+                <button className="menu-item" onClick={() => navigate('/shop?pro=1')}>
+                  <span className="menu-icon">⭐</span>
+                  <span className="menu-text">SaluLearn Pro</span>
+                  <span className="menu-arrow">›</span>
+                </button>
+              )}
               <button className="menu-item danger" onClick={handleLogout}>
                 <span className="menu-icon">🚪</span>
                 <span className="menu-text">Ausloggen</span>
+                <span className="menu-arrow">›</span>
+              </button>
+              <button className="menu-item danger" onClick={() => { setDeleteText(''); setShowDelete(true) }}>
+                <span className="menu-icon">🗑️</span>
+                <span className="menu-text">Konto löschen</span>
                 <span className="menu-arrow">›</span>
               </button>
             </>
@@ -295,7 +341,64 @@ export default function ProfilePage({ progress, isPro, onShowAuth, onLogout }: P
             Erstelle ein Konto um deinen Fortschritt zu speichern!
           </div>
         )}
+
+        <div className="section-hdr">Rechtliches</div>
+        <div className="menu-list">
+          <button className="menu-item" onClick={() => navigate('/impressum')}>
+            <span className="menu-icon">🏢</span>
+            <span className="menu-text">Impressum</span>
+            <span className="menu-arrow">›</span>
+          </button>
+          <button className="menu-item" onClick={() => navigate('/datenschutz')}>
+            <span className="menu-icon">🔒</span>
+            <span className="menu-text">Datenschutz</span>
+            <span className="menu-arrow">›</span>
+          </button>
+          <button className="menu-item" onClick={() => navigate('/agb')}>
+            <span className="menu-icon">📄</span>
+            <span className="menu-text">AGB</span>
+            <span className="menu-arrow">›</span>
+          </button>
+        </div>
       </div>
+      {showDelete && (
+        <div className="modal-overlay" onClick={e => e.target === e.currentTarget && !deleting && setShowDelete(false)}>
+          <div className="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="delete-title">
+            <div className="modal-handle" />
+            <div className="growth-modal-emoji">🗑️</div>
+            <div id="delete-title" className="growth-modal-title">Konto wirklich löschen?</div>
+            <div className="growth-modal-text">
+              Dein Fortschritt, deine XP, Münzen und Shop-Gegenstände werden <strong>endgültig gelöscht</strong>.
+              {isPro && ' Dein Pro-Abo wird sofort beendet, bereits bezahlte Zeit wird nicht erstattet.'}
+              {' '}Das kann nicht rückgängig gemacht werden.
+            </div>
+            <div className="form-field">
+              <label className="form-label" htmlFor="delete-confirm">Zum Bestätigen „LÖSCHEN“ eingeben</label>
+              <input
+                id="delete-confirm"
+                className="form-input"
+                value={deleteText}
+                onChange={e => setDeleteText(e.target.value)}
+                autoComplete="off"
+                placeholder="LÖSCHEN"
+              />
+            </div>
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="main-btn red"
+                disabled={deleting || deleteText.trim().toUpperCase() !== 'LÖSCHEN'}
+                onClick={handleDeleteAccount}
+              >
+                {deleting ? 'Wird gelöscht…' : 'Konto endgültig löschen'}
+              </button>
+              <button type="button" className="main-btn gray" disabled={deleting} onClick={() => setShowDelete(false)}>
+                Abbrechen
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

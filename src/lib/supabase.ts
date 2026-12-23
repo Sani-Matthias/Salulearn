@@ -36,6 +36,11 @@ export type Profile = {
   learning_path?: LearningPath
   onboarding_completed?: boolean
   signup_source?: string | null
+  utm_source?: string | null
+  utm_medium?: string | null
+  utm_campaign?: string | null
+  ref_code?: string | null
+  landing_page?: string | null
   push_permission_status?: PushPermissionStatus
   push_prompt_lesson_count?: number
 }
