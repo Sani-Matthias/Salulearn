@@ -78,6 +78,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       ...(isSubscription
         ? { subscription_data: { metadata } }
         : { payment_intent_data: { metadata } }),
+      // Codes like FAHRSCHULE-XY are created in the Stripe dashboard (see docs/rabattcodes.md)
+      allow_promotion_codes: true,
       locale: 'de',
       custom_text: {
         submit: {
