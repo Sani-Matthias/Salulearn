@@ -1,4 +1,14 @@
 import { loadStripe, type Stripe } from '@stripe/stripe-js'
+import type { ProPlanId } from '../data/pricing'
+import { supabase } from './supabase'
+
+// Authorization header with the current Supabase access token — the API verifies it
+// server-side and takes the user id from it (never from the request body).
+export async function authHeaders(): Promise<Record<string, string>> {
+  const { data } = (await supabase?.auth.getSession()) ?? { data: { session: null } }
+  const token = data.session?.access_token
+  return token ? { Authorization: `Bearer ${token}` } : {}
+}
 
 const publishableKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY
 
@@ -12,7 +22,7 @@ function getStripe(): Promise<Stripe | null> {
   return stripePromise
 }
 
-export async function startProCheckout(userId: string, email: string): Promise<{ error: string | null }> {
+export async function startProCheckout(plan: ProPlanId): Promise<{ error: string | null }> {
   if (!isStripeConfigured()) {
     return { error: 'Stripe ist noch nicht konfiguriert.' }
   }
@@ -20,8 +30,8 @@ export async function startProCheckout(userId: string, email: string): Promise<{
   try {
     const res = await fetch('/api/create-checkout-session', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId, email }),
+      headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+      body: JSON.stringify({ plan, consent: true }),
     })
 
     if (!res.ok) {

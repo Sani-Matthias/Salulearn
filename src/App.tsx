@@ -390,7 +390,7 @@ function AppContent() {
           secondsUntilNextHeart={heartCountdown}
           coins={progress.coins}
           onBuyRefill={handleBuyRefill}
-          onGoPro={() => { setShowNoHearts(false); navigate('/shop') }}
+          onGoPro={() => { setShowNoHearts(false); navigate('/shop?pro=1') }}
           onClose={closeNoHearts}
         />
       )}

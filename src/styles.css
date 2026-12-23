@@ -2209,3 +2209,38 @@ button { font-family: inherit; }
 .legal-footer a:hover { color: var(--text); text-decoration: underline; }
 .legal-consent { font-size: 12px; font-weight: 600; color: var(--text-muted); line-height: 1.5; margin: 4px 0 12px; }
 .legal-consent a { color: var(--info-dark); font-weight: 800; }
+
+/* ========== PRO CHECKOUT SHEET ========== */
+.shop-pro-banner-price { font-size: 13px; font-weight: 900; color: #4A3600; margin-top: 2px; }
+.pro-feature-list { list-style: none; display: flex; flex-direction: column; gap: 6px; margin: 0 0 16px; font-size: 15px; font-weight: 700; }
+.pro-plan-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+.pro-plan {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px;
+  border-radius: 16px;
+  border: 2px solid var(--border);
+  background: #fff;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  color: var(--text);
+}
+.pro-plan.selected { border-color: var(--gold-dark); background: #FFFBEA; box-shadow: 0 3px 0 var(--gold-dark); }
+.pro-plan-radio {
+  width: 20px; height: 20px; border-radius: 50%;
+  border: 2px solid var(--border); flex-shrink: 0;
+}
+.pro-plan.selected .pro-plan-radio { border: 6px solid var(--gold-dark); }
+.pro-plan-text { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.pro-plan-name { font-size: 16px; font-weight: 900; display: flex; align-items: center; gap: 6px; }
+.pro-plan-badge { font-size: 11px; font-weight: 900; background: var(--success); color: #fff; border-radius: 8px; padding: 2px 6px; }
+.pro-plan-desc { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+.pro-plan-price { display: flex; flex-direction: column; align-items: flex-end; font-size: 12px; font-weight: 700; color: var(--text-muted); white-space: nowrap; }
+.pro-plan-price strong { font-size: 17px; font-weight: 900; color: var(--text); }
+.pro-consent { display: flex; gap: 10px; align-items: flex-start; font-size: 12px; font-weight: 600; color: var(--text-muted); line-height: 1.5; margin-bottom: 12px; cursor: pointer; }
+.pro-consent input { width: 20px; height: 20px; flex-shrink: 0; margin-top: 1px; accent-color: var(--success); }
+.pro-consent a { color: var(--info-dark); font-weight: 800; }
+.pro-fineprint { text-align: center; font-size: 12px; font-weight: 600; color: var(--text-muted); }

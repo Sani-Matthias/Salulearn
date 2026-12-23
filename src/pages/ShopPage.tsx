@@ -1,9 +1,12 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { isStripeConfigured, startProCheckout } from '../lib/stripe'
 import { getItemsByType, type ShopItem } from '../data/shopCatalog'
 import type { ProgressState } from '../services/progressService'
 import AvatarFrame from '../components/AvatarFrame'
+import ProCheckoutSheet from '../components/ProCheckoutSheet'
+import { PRO_PLANS, type ProPlanId } from '../data/pricing'
 
 type Props = {
   progress: ProgressState
@@ -14,22 +17,51 @@ type Props = {
 }
 
 export default function ShopPage({ progress, isPro, onShowAuth, onPurchase, onEquip }: Props) {
-  const { user } = useAuth()
+  const { user, refreshProfile } = useAuth()
   const [checkoutLoading, setCheckoutLoading] = useState(false)
   const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [showProSheet, setShowProSheet] = useState(() => searchParams.get('pro') === '1')
+  const cheapestMonthly = (() => {
+    const yearly = PRO_PLANS.find(p => p.id === 'yearly')
+    return yearly ? (parseFloat(yearly.priceLabel.replace(',', '.')) / 12).toFixed(2).replace('.', ',') : null
+  })()
 
   const showToast = (msg: string, ok: boolean) => {
     setToast({ msg, ok })
     setTimeout(() => setToast(null), 4000)
   }
 
-  const handleUpgradePro = async () => {
+  // Return from Stripe Checkout: the webhook may need a few seconds to unlock Pro,
+  // so refresh the profile a couple of times.
+  useEffect(() => {
+    const status = searchParams.get('checkout')
+    if (!status) return
+    const next = new URLSearchParams(searchParams)
+    next.delete('checkout')
+    next.delete('pro')
+    setSearchParams(next, { replace: true })
+    if (status === 'success') {
+      showToast('Danke! Willkommen bei SaluLearn Pro 🎉', true)
+      const timers = [0, 3000, 8000, 15000].map(ms => setTimeout(() => { refreshProfile() }, ms))
+      return () => timers.forEach(clearTimeout)
+    }
+    if (status === 'cancelled') showToast('Zahlung abgebrochen – es wurde nichts verrechnet.', false)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const openProSheet = () => {
     if (!user) {
       onShowAuth()
       return
     }
+    setShowProSheet(true)
+  }
+
+  const handleCheckout = async (plan: ProPlanId) => {
+    if (!user) return
     setCheckoutLoading(true)
-    const { error } = await startProCheckout(user.id, user.email || '')
+    const { error } = await startProCheckout(plan)
     setCheckoutLoading(false)
     if (error) showToast(error, false)
   }
@@ -113,11 +145,12 @@ export default function ShopPage({ progress, isPro, onShowAuth, onPurchase, onEq
             <span className="shop-pro-banner-text">Du bist Pro-Mitglied</span>
           </div>
         ) : isStripeConfigured() ? (
-          <button className="shop-pro-banner" onClick={handleUpgradePro} disabled={checkoutLoading}>
+          <button className="shop-pro-banner" onClick={openProSheet} disabled={checkoutLoading}>
             <span className="shop-pro-banner-icon">⭐</span>
             <span className="shop-pro-banner-text">
-              <span className="shop-pro-banner-title">{checkoutLoading ? 'Wird geladen…' : 'SaluLearn Pro werden'}</span>
+              <span className="shop-pro-banner-title">SaluLearn Pro werden</span>
               <span className="shop-pro-banner-sub">Unbegrenzte Herzen, +50% XP &amp; mehr</span>
+              {cheapestMonthly && <span className="shop-pro-banner-price">ab {cheapestMonthly} € / Monat</span>}
             </span>
             <span className="menu-arrow">›</span>
           </button>
@@ -129,6 +162,14 @@ export default function ShopPage({ progress, isPro, onShowAuth, onPurchase, onEq
               <span className="shop-pro-banner-sub">Bald verfügbar</span>
             </span>
           </div>
+        )}
+
+        {showProSheet && !isPro && (
+          <ProCheckoutSheet
+            loading={checkoutLoading}
+            onCheckout={handleCheckout}
+            onClose={() => setShowProSheet(false)}
+          />
         )}
 
         <div className="section-hdr">Avatar-Rahmen</div>
