@@ -53,3 +53,21 @@ export async function startProCheckout(plan: ProPlanId): Promise<{ error: string
     return { error: 'Checkout konnte nicht gestartet werden.' }
   }
 }
+
+// Opens the Stripe customer portal (cancel, payment method, invoices)
+export async function openBillingPortal(): Promise<{ error: string | null }> {
+  try {
+    const res = await fetch('/api/create-portal-session', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    })
+    const body = await res.json().catch(() => null)
+    if (!res.ok || !body?.url) {
+      return { error: body?.error || 'Kundenportal konnte nicht geöffnet werden.' }
+    }
+    window.location.href = body.url
+    return { error: null }
+  } catch {
+    return { error: 'Kundenportal konnte nicht geöffnet werden.' }
+  }
+}

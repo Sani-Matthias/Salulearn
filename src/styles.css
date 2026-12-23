@@ -2244,3 +2244,4 @@ button { font-family: inherit; }
 .pro-consent input { width: 20px; height: 20px; flex-shrink: 0; margin-top: 1px; accent-color: var(--success); }
 .pro-consent a { color: var(--info-dark); font-weight: 800; }
 .pro-fineprint { text-align: center; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+.menu-subtext { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); margin-top: 2px; }
