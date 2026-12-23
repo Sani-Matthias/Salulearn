@@ -71,3 +71,21 @@ export async function openBillingPortal(): Promise<{ error: string | null }> {
     return { error: 'Kundenportal konnte nicht geöffnet werden.' }
   }
 }
+
+// DSGVO: deletes the logged-in user's account (server cancels Stripe subscriptions first)
+export async function deleteAccount(): Promise<{ error: string | null }> {
+  try {
+    const res = await fetch('/api/delete-account', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+      body: JSON.stringify({ confirm: 'LÖSCHEN' }),
+    })
+    if (!res.ok) {
+      const body = await res.json().catch(() => null)
+      return { error: body?.error || 'Konto konnte nicht gelöscht werden.' }
+    }
+    return { error: null }
+  } catch {
+    return { error: 'Konto konnte nicht gelöscht werden. Bitte prüfe deine Verbindung.' }
+  }
+}
